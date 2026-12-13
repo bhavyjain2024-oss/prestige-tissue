@@ -115,9 +115,6 @@ function formatMoney(n: number) {
 }
 
 const OwnerDashboard = () => {
-  const [checking, setChecking] = useState(true);
-  const [isOwner, setIsOwner] = useState(false);
-  const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -134,51 +131,8 @@ const OwnerDashboard = () => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // ---------- Auth / owner check ----------
+  // ---------- Load dashboard data (open access — no login required) ----------
   useEffect(() => {
-    const OWNER_EMAIL = "bhavyjain2024@gmail.com";
-    const checkOwner = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session?.user) {
-        setChecking(false);
-        setIsOwner(false);
-        return;
-      }
-      setOwnerEmail(session.user.email ?? null);
-      if (session.user.email?.toLowerCase() === OWNER_EMAIL) {
-        setIsOwner(true);
-        setChecking(false);
-        return;
-      }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", session.user.id)
-        .single();
-      setIsOwner(profile?.role === "owner");
-      setChecking(false);
-    };
-    checkOwner();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) {
-        setIsOwner(false);
-        setOwnerEmail(null);
-      } else if (session.user.email?.toLowerCase() === OWNER_EMAIL) {
-        setIsOwner(true);
-        setOwnerEmail(session.user.email ?? null);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  // ---------- Load data once owner confirmed ----------
-  useEffect(() => {
-    if (!isOwner) return;
     const load = async () => {
       setLoadingData(true);
       try {
@@ -204,7 +158,7 @@ const OwnerDashboard = () => {
       }
     };
     load();
-  }, [isOwner]);
+  }, []);
 
   // ---------- Derived stats ----------
   const stats = useMemo(() => {
@@ -344,42 +298,6 @@ const OwnerDashboard = () => {
     toast.success("Product deleted");
   };
 
-  // ---------- Render states ----------
-  if (checking) {
-    return (
-      <div className="min-h-screen bg-[#FAF9F5] flex items-center justify-center">
-        <div className="animate-pulse h-8 w-32 rounded bg-[#E8DCC4]/30" />
-      </div>
-    );
-  }
-
-  if (!isOwner) {
-    return (
-      <div className="min-h-screen bg-[#FAF9F5] flex items-center justify-center px-4 py-20">
-        <Card className="w-full max-w-md border-[#E8DCC4]/50 text-center">
-          <CardContent className="p-8">
-            <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
-              <ShieldAlert size={32} strokeWidth={2} className="text-red-600" />
-            </div>
-            <h2 className="font-serif font-bold text-2xl text-[#3A3A3A] mb-2">Owner Access Only</h2>
-            <p className="text-sm text-[#6B7280] mb-6">
-              This dashboard is private and only the owner of Prestige Tissues by Laxmi Eco Ware
-              can access it. Please sign in with the owner account.
-            </p>
-            <div className="flex flex-col gap-3">
-              <Button asChild className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white">
-                <Link to="/login">Sign In as Owner</Link>
-              </Button>
-              <Button asChild variant="outline" className="border-[#E8DCC4] text-[#3A3A3A]">
-                <Link to="/">Back to Store</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: "overview", label: "Overview", icon: <LayoutDashboard size={18} strokeWidth={2} /> },
     { id: "orders", label: `Orders (${orders.length})`, icon: <ShoppingBag size={18} strokeWidth={2} /> },
@@ -396,11 +314,10 @@ const OwnerDashboard = () => {
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#3A3A3A]">Owner Dashboard</h1>
             <p className="text-[#6B7280] text-sm mt-1 break-words">
               Prestige Tissues by Laxmi Eco Ware
-              {ownerEmail && <> · Signed in as {ownerEmail}</>}
             </p>
           </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-[#2D5A4A] text-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider shrink-0">
-            <ShieldAlert size={14} strokeWidth={2} /> Owner Only
+            <ShieldAlert size={14} strokeWidth={2} /> Owner
           </span>
         </div>
 
