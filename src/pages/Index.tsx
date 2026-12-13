@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Sparkles, Leaf, CheckCircle } from "lucide-react";
+import { Sparkles, Leaf, CheckCircle, Phone, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductCard from "@/components/ProductCard";
 import { groupProductsByCategory } from "@/lib/categories";
@@ -157,6 +157,22 @@ const Index = () => {
             Soft, premium disposable tissues crafted for your everyday comfort.
             Eco-friendly, gentle, and beautifully designed.
           </p>
+          <div className="mt-8 flex flex-col items-center gap-3 text-sm">
+            <a
+              href="tel:+919448981880"
+              className="inline-flex items-center gap-2 font-medium text-white hover:text-[#E8DCC4] transition-colors"
+            >
+              <Phone size={16} strokeWidth={2} />
+              +91 9448981880
+            </a>
+            <p className="inline-flex items-start gap-2 text-white/80 max-w-md">
+              <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
+              <span>
+                Laxmi Eco Ware, 1, Hubballi - Dharwad Rd, Durgad Bail,
+                New Hubli, Hubballi, Karnataka 580020
+              </span>
+            </p>
+          </div>
           <p className="text-xs text-white/50 mt-6">
             © {new Date().getFullYear()} Prestige Tissues by Laxmi Eco Ware. All rights reserved.
           </p>
