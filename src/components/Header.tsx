@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ShoppingCart, User, Menu, Truck } from "lucide-react";
-import { DELIVERY_CHARGE, FREE_DELIVERY_THRESHOLD } from "@/lib/delivery";
+import { ShoppingCart, User, Menu } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { supabase } from "@/integrations/supabase/client";
 import Logo from "./Logo";
@@ -52,16 +51,6 @@ const Header = () => {
 
   return (
     <>
-      {/* Delivery charge notice — visible on every page */}
-      <div className="bg-[#2D5A4A] text-white">
-        <p className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-center gap-1.5 text-center text-[11px] sm:text-xs font-medium leading-snug">
-          <Truck size={14} strokeWidth={2} className="shrink-0" />
-          <span>
-            Delivery ₹{DELIVERY_CHARGE} on orders below ₹{FREE_DELIVERY_THRESHOLD} ·{" "}
-            <span className="font-bold text-[#E8DCC4]">FREE delivery on orders ₹{FREE_DELIVERY_THRESHOLD}+</span>
-          </span>
-        </p>
-      </div>
       <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-[#E8DCC4]/50 pt-safe">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2">
