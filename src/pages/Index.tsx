@@ -82,10 +82,6 @@ const Index = () => {
               <Link to="/products">Browse All Products</Link>
             </Button>
           </div>
-          <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 px-4 py-2 text-xs sm:text-sm font-medium text-white">
-            <Truck size={16} strokeWidth={2} className="shrink-0" />
-            Delivery ₹{DELIVERY_CHARGE} below ₹{FREE_DELIVERY_THRESHOLD} · FREE delivery on orders ₹{FREE_DELIVERY_THRESHOLD}+
-          </p>
         </div>
       </section>
 
