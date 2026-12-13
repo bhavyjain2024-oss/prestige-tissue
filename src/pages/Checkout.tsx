@@ -15,6 +15,7 @@ import { formatINR, shortOrderRef } from "@/lib/upi";
 import { toast } from "sonner";
 
 const DEFAULT_PAYEE_NAME = "Prestige Tissues by Laxmi Eco Ware";
+const PENDING_ORDER_KEY = "pendingUpiOrder";
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -37,7 +38,16 @@ const Checkout = () => {
     subtotal: number;
     shipping: number;
     total: number;
-  } | null>(null);
+  } | null>(() => {
+    // Restore after a page reload (mobile browsers often reload the page
+    // when returning from the UPI app) so the payment step keeps the bill.
+    try {
+      const saved = sessionStorage.getItem(PENDING_ORDER_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   useEffect(() => {
@@ -120,6 +130,11 @@ const Checkout = () => {
   };
 
   const goAfterOrder = async () => {
+    try {
+      sessionStorage.removeItem(PENDING_ORDER_KEY);
+    } catch {
+      // ignore
+    }
     const {
       data: { session },
     } = await supabase.auth.getSession();
@@ -153,6 +168,11 @@ const Checkout = () => {
         };
         clearCart();
         setPendingOrder(snapshot);
+        try {
+          sessionStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(snapshot));
+        } catch {
+          // Storage unavailable — in-memory snapshot still works this session.
+        }
         toast.success(`Order ${shortOrderRef(order.id)} created`, {
           description: `Pay ${formatINR(grandTotal)} now to complete your order.`,
         });
