@@ -13,9 +13,14 @@ export default function Footer() {
   const location = useLocation();
 
   useEffect(() => {
-    const checkOwner = async (userId?: string) => {
+    const OWNER_EMAIL = "bhavyjain2024@gmail.com";
+    const checkOwner = async (userId?: string, email?: string) => {
       if (!userId) {
         setIsOwner(false);
+        return;
+      }
+      if (email?.toLowerCase() === OWNER_EMAIL) {
+        setIsOwner(true);
         return;
       }
       const { data } = await supabase
@@ -26,12 +31,14 @@ export default function Footer() {
       setIsOwner(data?.role === "owner");
     };
 
-    supabase.auth.getSession().then(({ data }) => checkOwner(data.session?.user?.id));
+    supabase.auth.getSession().then(({ data }) =>
+      checkOwner(data.session?.user?.id, data.session?.user?.email)
+    );
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      checkOwner(session?.user?.id);
+      checkOwner(session?.user?.id, session?.user?.email);
     });
     return () => subscription.unsubscribe();
   }, []);

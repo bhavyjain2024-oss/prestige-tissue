@@ -136,6 +136,7 @@ const OwnerDashboard = () => {
 
   // ---------- Auth / owner check ----------
   useEffect(() => {
+    const OWNER_EMAIL = "bhavyjain2024@gmail.com";
     const checkOwner = async () => {
       const {
         data: { session },
@@ -146,6 +147,11 @@ const OwnerDashboard = () => {
         return;
       }
       setOwnerEmail(session.user.email ?? null);
+      if (session.user.email?.toLowerCase() === OWNER_EMAIL) {
+        setIsOwner(true);
+        setChecking(false);
+        return;
+      }
       const { data: profile } = await supabase
         .from("profiles")
         .select("role")
@@ -162,6 +168,9 @@ const OwnerDashboard = () => {
       if (!session?.user) {
         setIsOwner(false);
         setOwnerEmail(null);
+      } else if (session.user.email?.toLowerCase() === OWNER_EMAIL) {
+        setIsOwner(true);
+        setOwnerEmail(session.user.email ?? null);
       }
     });
     return () => subscription.unsubscribe();
