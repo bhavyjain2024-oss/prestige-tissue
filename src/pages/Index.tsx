@@ -21,6 +21,7 @@ type Product = {
 const Index = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeCategory, setActiveCategory] = useState<string>("");
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -44,6 +45,13 @@ const Index = () => {
   }, []);
 
   const groups = groupProductsByCategory(products);
+
+  const scrollToCategory = (categoryId: string) => {
+    setActiveCategory(categoryId);
+    document
+      .getElementById(categoryId)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="min-h-screen bg-[#FAF9F5]">
@@ -95,6 +103,35 @@ const Index = () => {
                 ? "Loading our tissue collections..."
                 : `All ${products.length} products by Prestige Tissues by Laxmi Eco Ware, grouped as per our price list`}
             </p>
+            {!loading && groups.length > 0 && (
+              <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 px-1">
+                {groups.map((group) => {
+                  const isActive = activeCategory === group.category;
+                  return (
+                    <button
+                      key={group.category}
+                      type="button"
+                      onClick={() => scrollToCategory(group.category)}
+                      aria-pressed={isActive}
+                      className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 sm:px-4 py-2 rounded-full border text-xs sm:text-sm font-medium transition-colors ${
+                        isActive
+                          ? "bg-[#2D5A4A] text-white border-[#2D5A4A]"
+                          : "bg-white text-[#2D5A4A] border-[#E8DCC4] hover:bg-[#E8DCC4]/40 hover:border-[#2D5A4A]/40"
+                      }`}
+                    >
+                      {group.label}
+                      <span
+                        className={`text-[10px] sm:text-[11px] font-semibold px-1.5 py-0.5 rounded-full ${
+                          isActive ? "bg-white/20 text-white" : "bg-[#E8DCC4]/60 text-[#2D5A4A]"
+                        }`}
+                      >
+                        {group.products.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {loading ? (
@@ -110,7 +147,7 @@ const Index = () => {
           ) : (
             <div className="space-y-12 sm:space-y-16 lg:space-y-20">
               {groups.map((group) => (
-                <div key={group.category} id={group.category}>
+                <div key={group.category} id={group.category} className="scroll-mt-24 sm:scroll-mt-28">
                   <div className="flex flex-wrap items-end justify-between gap-3 mb-5 sm:mb-8 border-b-2 border-[#E8DCC4]/60 pb-4">
                     <div className="min-w-0">
                       <h3 className="text-xl sm:text-2xl font-serif font-bold text-[#3A3A3A]">{group.label}</h3>
