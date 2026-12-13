@@ -1,0 +1,908 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  LayoutDashboard,
+  ShoppingBag,
+  Package,
+  Users,
+  IndianRupee,
+  Clock,
+  CheckCircle2,
+  Truck,
+  XCircle,
+  Search,
+  ChevronDown,
+  ChevronRight,
+  Phone,
+  Mail,
+  MapPin,
+  ShieldAlert,
+  Pencil,
+  Trash2,
+  Plus,
+  Save,
+  X,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+import { toast } from "sonner";
+import ProductImage from "@/components/ProductImage";
+import { CATEGORIES, getCategoryLabel } from "@/lib/categories";
+
+type Order = {
+  id: string;
+  user_id: string | null;
+  email: string;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  address: string;
+  city: string;
+  state: string;
+  zip_code: string;
+  subtotal: number;
+  tax: number;
+  shipping: number;
+  total: number;
+  status: string;
+  payment_status: string;
+  created_at: string;
+};
+
+type OrderItem = {
+  id: string;
+  order_id: string;
+  product_id: string;
+  product_name: string;
+  product_image_url: string | null;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+};
+
+type Product = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  mrp: number | null;
+  image_url: string | null;
+  category: string | null;
+  stock_quantity: number;
+  is_active: boolean;
+};
+
+type Customer = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  state: string | null;
+  role: string | null;
+};
+
+type Tab = "overview" | "orders" | "products" | "customers";
+
+const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
+
+const statusStyles: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-800",
+  confirmed: "bg-blue-100 text-blue-800",
+  shipped: "bg-purple-100 text-purple-800",
+  delivered: "bg-green-100 text-green-800",
+  cancelled: "bg-red-100 text-red-800",
+};
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatMoney(n: number) {
+  return `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+}
+
+const OwnerDashboard = () => {
+  const [checking, setChecking] = useState(true);
+  const [isOwner, setIsOwner] = useState(false);
+  const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loadingData, setLoadingData] = useState(false);
+
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // ---------- Auth / owner check ----------
+  useEffect(() => {
+    const checkOwner = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.user) {
+        setChecking(false);
+        setIsOwner(false);
+        return;
+      }
+      setOwnerEmail(session.user.email ?? null);
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", session.user.id)
+        .single();
+      setIsOwner(profile?.role === "owner");
+      setChecking(false);
+    };
+    checkOwner();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        setIsOwner(false);
+        setOwnerEmail(null);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // ---------- Load data once owner confirmed ----------
+  useEffect(() => {
+    if (!isOwner) return;
+    const load = async () => {
+      setLoadingData(true);
+      try {
+        const [ordersRes, itemsRes, productsRes, customersRes] = await Promise.all([
+          supabase.from("orders").select("*").order("created_at", { ascending: false }),
+          supabase.from("order_items").select("*"),
+          supabase.from("products").select("*").order("image_url"),
+          supabase.from("profiles").select("*").order("updated_at", { ascending: false }),
+        ]);
+        if (ordersRes.error) throw ordersRes.error;
+        if (itemsRes.error) throw itemsRes.error;
+        if (productsRes.error) throw productsRes.error;
+        if (customersRes.error) throw customersRes.error;
+        setOrders((ordersRes.data || []) as Order[]);
+        setOrderItems((itemsRes.data || []) as OrderItem[]);
+        setProducts((productsRes.data || []) as Product[]);
+        setCustomers((customersRes.data || []) as Customer[]);
+      } catch (err) {
+        console.error("Error loading dashboard data:", err);
+        toast.error("Could not load dashboard data. Please try again.");
+      } finally {
+        setLoadingData(false);
+      }
+    };
+    load();
+  }, [isOwner]);
+
+  // ---------- Derived stats ----------
+  const stats = useMemo(() => {
+    const totalRevenue = orders
+      .filter((o) => o.status !== "cancelled")
+      .reduce((sum, o) => sum + Number(o.total), 0);
+    const pendingCount = orders.filter((o) => o.status === "pending").length;
+    const deliveredCount = orders.filter((o) => o.status === "delivered").length;
+    const itemsSold = orderItems.reduce((sum, i) => sum + i.quantity, 0);
+    const lowStock = products.filter((p) => p.stock_quantity <= 5).length;
+    return { totalRevenue, pendingCount, deliveredCount, itemsSold, lowStock };
+  }, [orders, orderItems, products]);
+
+  const topProducts = useMemo(() => {
+    const map = new Map<string, { name: string; qty: number; revenue: number }>();
+    for (const item of orderItems) {
+      const cur = map.get(item.product_id) || { name: item.product_name, qty: 0, revenue: 0 };
+      cur.qty += item.quantity;
+      cur.revenue += Number(item.total_price);
+      map.set(item.product_id, cur);
+    }
+    return [...map.values()].sort((a, b) => b.qty - a.qty).slice(0, 5);
+  }, [orderItems]);
+
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const matchesStatus = orderStatusFilter === "all" || o.status === orderStatusFilter;
+      const q = orderSearch.toLowerCase();
+      const matchesSearch =
+        !q ||
+        o.id.toLowerCase().includes(q) ||
+        `${o.first_name} ${o.last_name}`.toLowerCase().includes(q) ||
+        o.email.toLowerCase().includes(q) ||
+        (o.phone || "").includes(q);
+      return matchesStatus && matchesSearch;
+    });
+  }, [orders, orderSearch, orderStatusFilter]);
+
+  const itemsByOrder = useMemo(() => {
+    const map = new Map<string, OrderItem[]>();
+    for (const item of orderItems) {
+      const arr = map.get(item.order_id) || [];
+      arr.push(item);
+      map.set(item.order_id, arr);
+    }
+    return map;
+  }, [orderItems]);
+
+  // ---------- Actions ----------
+  const handleStatusChange = async (orderId: string, newStatus: string) => {
+    const prev = orders;
+    setOrders((list) => list.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
+    const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
+    if (error) {
+      setOrders(prev);
+      toast.error("Could not update status: " + error.message);
+    } else {
+      toast.success(`Order marked as ${newStatus}`);
+    }
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingProduct) return;
+    setSaving(true);
+    const form = new FormData(e.currentTarget);
+    const payload = {
+      name: String(form.get("name") || editingProduct.name),
+      description: String(form.get("description") || ""),
+      price: Number(form.get("price") || editingProduct.price),
+      mrp: form.get("mrp") ? Number(form.get("mrp")) : null,
+      category: String(form.get("category") || editingProduct.category || ""),
+      stock_quantity: Number(form.get("stock_quantity") || 0),
+      is_active: form.get("is_active") === "on",
+    };
+    const { data, error } = await supabase
+      .from("products")
+      .update(payload)
+      .eq("id", editingProduct.id)
+      .select()
+      .single();
+    setSaving(false);
+    if (error) {
+      toast.error("Could not save product: " + error.message);
+      return;
+    }
+    setProducts((list) => list.map((p) => (p.id === editingProduct.id ? (data as Product) : p)));
+    setEditingProduct(null);
+    toast.success("Product updated");
+  };
+
+  const handleAddProduct = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSaving(true);
+    const form = new FormData(e.currentTarget);
+    const payload = {
+      name: String(form.get("name") || ""),
+      description: String(form.get("description") || ""),
+      price: Number(form.get("price") || 0),
+      mrp: form.get("mrp") ? Number(form.get("mrp")) : null,
+      category: String(form.get("category") || "toilet-rolls-2ply"),
+      stock_quantity: Number(form.get("stock_quantity") || 0),
+      image_url: String(form.get("image_url") || "") || null,
+      is_active: true,
+    };
+    const { data, error } = await supabase.from("products").insert(payload).select().single();
+    setSaving(false);
+    if (error) {
+      toast.error("Could not add product: " + error.message);
+      return;
+    }
+    setProducts((list) => [...list, data as Product]);
+    setShowAddForm(false);
+    toast.success("Product added");
+  };
+
+  const handleToggleActive = async (product: Product) => {
+    const next = !product.is_active;
+    setProducts((list) => list.map((p) => (p.id === product.id ? { ...p, is_active: next } : p)));
+    const { error } = await supabase.from("products").update({ is_active: next }).eq("id", product.id);
+    if (error) {
+      setProducts((list) => list.map((p) => (p.id === product.id ? { ...p, is_active: product.is_active } : p)));
+      toast.error("Could not update product: " + error.message);
+    } else {
+      toast.success(next ? "Product is now visible in the store" : "Product hidden from the store");
+    }
+  };
+
+  const handleDeleteProduct = async (product: Product) => {
+    if (!window.confirm(`Delete "${product.name}" permanently? This cannot be undone.`)) return;
+    const { error } = await supabase.from("products").delete().eq("id", product.id);
+    if (error) {
+      toast.error("Could not delete product: " + error.message);
+      return;
+    }
+    setProducts((list) => list.filter((p) => p.id !== product.id));
+    toast.success("Product deleted");
+  };
+
+  // ---------- Render states ----------
+  if (checking) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F5] flex items-center justify-center">
+        <div className="animate-pulse h-8 w-32 rounded bg-[#E8DCC4]/30" />
+      </div>
+    );
+  }
+
+  if (!isOwner) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F5] flex items-center justify-center px-4 py-20">
+        <Card className="w-full max-w-md border-[#E8DCC4]/50 text-center">
+          <CardContent className="p-8">
+            <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+              <ShieldAlert size={32} strokeWidth={2} className="text-red-600" />
+            </div>
+            <h2 className="font-serif font-bold text-2xl text-[#3A3A3A] mb-2">Owner Access Only</h2>
+            <p className="text-sm text-[#6B7280] mb-6">
+              This dashboard is private and only the owner of Prestige Tissues by Laxmi Eco Ware
+              can access it. Please sign in with the owner account.
+            </p>
+            <div className="flex flex-col gap-3">
+              <Button asChild className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white">
+                <Link to="/login">Sign In as Owner</Link>
+              </Button>
+              <Button asChild variant="outline" className="border-[#E8DCC4] text-[#3A3A3A]">
+                <Link to="/">Back to Store</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: "overview", label: "Overview", icon: <LayoutDashboard size={18} strokeWidth={2} /> },
+    { id: "orders", label: `Orders (${orders.length})`, icon: <ShoppingBag size={18} strokeWidth={2} /> },
+    { id: "products", label: `Products (${products.length})`, icon: <Package size={18} strokeWidth={2} /> },
+    { id: "customers", label: `Customers (${customers.length})`, icon: <Users size={18} strokeWidth={2} /> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#FAF9F5]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-3xl font-serif font-bold text-[#3A3A3A]">Owner Dashboard</h1>
+            <p className="text-[#6B7280] text-sm mt-1">
+              Prestige Tissues by Laxmi Eco Ware
+              {ownerEmail && <> · Signed in as {ownerEmail}</>}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#2D5A4A] text-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider">
+            <ShieldAlert size={14} strokeWidth={2} /> Owner Only
+          </span>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex flex-wrap gap-2 mb-8">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                tab === t.id
+                  ? "bg-[#3A3A3A] text-white"
+                  : "bg-white border border-[#E8DCC4]/60 text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
+              }`}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {loadingData ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <div className="animate-pulse h-8 w-32 rounded bg-[#E8DCC4]/30 mb-4" />
+            <p className="text-[#6B7280]">Loading dashboard...</p>
+          </div>
+        ) : (
+          <>
+            {/* ---------- OVERVIEW ---------- */}
+            {tab === "overview" && (
+              <div className="space-y-8">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardContent className="p-5">
+                      <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
+                        <IndianRupee size={16} strokeWidth={2} /> Total Revenue
+                      </div>
+                      <p className="font-serif font-bold text-2xl text-[#3A3A3A]">{formatMoney(stats.totalRevenue)}</p>
+                      <p className="text-xs text-[#6B7280] mt-1">Excluding cancelled orders</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardContent className="p-5">
+                      <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
+                        <ShoppingBag size={16} strokeWidth={2} /> Total Orders
+                      </div>
+                      <p className="font-serif font-bold text-2xl text-[#3A3A3A]">{orders.length}</p>
+                      <p className="text-xs text-[#6B7280] mt-1">{stats.itemsSold} items sold</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardContent className="p-5">
+                      <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
+                        <Clock size={16} strokeWidth={2} /> Pending Orders
+                      </div>
+                      <p className="font-serif font-bold text-2xl text-amber-600">{stats.pendingCount}</p>
+                      <p className="text-xs text-[#6B7280] mt-1">Need your attention</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardContent className="p-5">
+                      <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
+                        <Users size={16} strokeWidth={2} /> Customers
+                      </div>
+                      <p className="font-serif font-bold text-2xl text-[#3A3A3A]">{customers.length}</p>
+                      <p className="text-xs text-[#6B7280] mt-1">{stats.lowStock} products low on stock</p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                <div className="grid lg:grid-cols-2 gap-6">
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">Recent Orders</CardTitle>
+                      <CardDescription className="text-[#6B7280]">Latest orders from customers</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {orders.length === 0 ? (
+                        <p className="text-sm text-[#6B7280] py-6 text-center">No orders yet. New orders will appear here.</p>
+                      ) : (
+                        <div className="space-y-3">
+                          {orders.slice(0, 5).map((o) => (
+                            <div key={o.id} className="flex items-center justify-between gap-3 border-b border-[#E8DCC4]/40 pb-3 last:border-0 last:pb-0">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-[#3A3A3A] truncate">
+                                  #{o.id.slice(0, 8).toUpperCase()} · {o.first_name} {o.last_name}
+                                </p>
+                                <p className="text-xs text-[#6B7280]">{formatDate(o.created_at)}</p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-sm font-semibold text-[#3A3A3A]">{formatMoney(Number(o.total))}</span>
+                                <span className={`px-2 py-1 rounded-full text-[11px] font-medium capitalize ${statusStyles[o.status] || "bg-gray-100 text-gray-700"}`}>
+                                  {o.status}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">Best Selling Products</CardTitle>
+                      <CardDescription className="text-[#6B7280]">By quantity sold</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {topProducts.length === 0 ? (
+                        <p className="text-sm text-[#6B7280] py-6 text-center">No sales yet.</p>
+                      ) : (
+                        <div className="space-y-3">
+                          {topProducts.map((p, idx) => (
+                            <div key={idx} className="flex items-center justify-between gap-3 border-b border-[#E8DCC4]/40 pb-3 last:border-0 last:pb-0">
+                              <p className="text-sm text-[#3A3A3A] truncate">{p.name}</p>
+                              <p className="text-sm shrink-0">
+                                <span className="font-semibold text-[#3A3A3A]">{p.qty} sold</span>
+                                <span className="text-[#6B7280]"> · {formatMoney(p.revenue)}</span>
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            )}
+
+            {/* ---------- ORDERS ---------- */}
+            {tab === "orders" && (
+              <Card className="border-[#E8DCC4]/50">
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">All Orders</CardTitle>
+                      <CardDescription className="text-[#6B7280]">
+                        View customer details, items and update order status
+                      </CardDescription>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                      <div className="relative flex-1 sm:w-64">
+                        <Search size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280]" />
+                        <Input
+                          placeholder="Search name, email, phone, order #..."
+                          value={orderSearch}
+                          onChange={(e) => setOrderSearch(e.target.value)}
+                          className="pl-10 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
+                        />
+                      </div>
+                      <select
+                        value={orderStatusFilter}
+                        onChange={(e) => setOrderStatusFilter(e.target.value)}
+                        className="px-3 py-2 rounded-xl border border-[#E8DCC4]/50 bg-white text-[#3A3A3A] text-sm cursor-pointer"
+                      >
+                        <option value="all">All Statuses</option>
+                        {ORDER_STATUSES.map((s) => (
+                          <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {filteredOrders.length === 0 ? (
+                    <div className="py-12 text-center">
+                      <ShoppingBag size={36} strokeWidth={1.5} className="mx-auto text-[#6B7280] mb-3" />
+                      <p className="font-serif font-semibold text-[#3A3A3A]">No orders found</p>
+                      <p className="text-sm text-[#6B7280]">Orders placed by customers will appear here.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredOrders.map((order) => {
+                        const items = itemsByOrder.get(order.id) || [];
+                        const expanded = expandedOrder === order.id;
+                        return (
+                          <div key={order.id} className="border border-[#E8DCC4]/60 rounded-2xl bg-white overflow-hidden">
+                            <button
+                              onClick={() => setExpandedOrder(expanded ? null : order.id)}
+                              className="w-full flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FAF9F5] transition-colors"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                {expanded ? <ChevronDown size={18} strokeWidth={2} className="text-[#6B7280] shrink-0" /> : <ChevronRight size={18} strokeWidth={2} className="text-[#6B7280] shrink-0" />}
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-[#3A3A3A]">
+                                    #{order.id.slice(0, 8).toUpperCase()} · {order.first_name} {order.last_name}
+                                  </p>
+                                  <p className="text-xs text-[#6B7280] truncate">{formatDate(order.created_at)} · {order.city}, {order.state}</p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-sm font-bold text-[#3A3A3A]">{formatMoney(Number(order.total))}</span>
+                                <span className={`px-2 py-1 rounded-full text-[11px] font-medium capitalize ${statusStyles[order.status] || "bg-gray-100 text-gray-700"}`}>
+                                  {order.status}
+                                </span>
+                              </div>
+                            </button>
+
+                            {expanded && (
+                              <div className="border-t border-[#E8DCC4]/50 px-4 py-4 bg-[#FAF9F5] space-y-4">
+                                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                                  <div className="space-y-1.5">
+                                    <p className="text-xs font-medium uppercase tracking-wider text-[#6B7280]">Customer</p>
+                                    <p className="text-[#3A3A3A] font-medium">{order.first_name} {order.last_name}</p>
+                                    <p className="flex items-center gap-1.5 text-[#6B7280]"><Mail size={14} strokeWidth={2} /> {order.email}</p>
+                                    {order.phone && (
+                                      <p className="flex items-center gap-1.5 text-[#6B7280]"><Phone size={14} strokeWidth={2} /> {order.phone}</p>
+                                    )}
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    <p className="text-xs font-medium uppercase tracking-wider text-[#6B7280]">Delivery Address</p>
+                                    <p className="flex items-start gap-1.5 text-[#6B7280]">
+                                      <MapPin size={14} strokeWidth={2} className="mt-0.5 shrink-0" />
+                                      <span>{order.address}, {order.city}, {order.state} - {order.zip_code}</span>
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    <p className="text-xs font-medium uppercase tracking-wider text-[#6B7280]">Payment Summary</p>
+                                    <p className="text-[#6B7280]">Subtotal: {formatMoney(Number(order.subtotal))}</p>
+                                    <p className="text-[#6B7280]">Shipping: {formatMoney(Number(order.shipping))}</p>
+                                    <p className="text-[#3A3A3A] font-semibold">Total: {formatMoney(Number(order.total))}</p>
+                                    <p className="text-xs text-[#6B7280] capitalize">Payment: {order.payment_status}</p>
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <p className="text-xs font-medium uppercase tracking-wider text-[#6B7280] mb-2">Items Ordered</p>
+                                  {items.length === 0 ? (
+                                    <p className="text-sm text-[#6B7280]">No item details recorded for this order.</p>
+                                  ) : (
+                                    <div className="space-y-2">
+                                      {items.map((item) => (
+                                        <div key={item.id} className="flex items-center justify-between gap-3 bg-white border border-[#E8DCC4]/50 rounded-xl px-3 py-2">
+                                          <p className="text-sm text-[#3A3A3A] truncate">{item.product_name} <span className="text-[#6B7280]">× {item.quantity}</span></p>
+                                          <p className="text-sm font-medium text-[#3A3A3A] shrink-0">{formatMoney(Number(item.total_price))}</p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <Label className="text-sm font-medium text-[#3A3A3A]">Order Status</Label>
+                                  <select
+                                    value={order.status}
+                                    onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                                    className="px-3 py-2 rounded-xl border border-[#E8DCC4]/60 bg-white text-[#3A3A3A] text-sm cursor-pointer"
+                                  >
+                                    {ORDER_STATUSES.map((s) => (
+                                      <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
+                                    ))}
+                                  </select>
+                                  {order.status === "pending" && (
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-100 px-2.5 py-1.5 rounded-full">
+                                      <Clock size={14} strokeWidth={2} /> Awaiting confirmation
+                                    </span>
+                                  )}
+                                  {order.status === "delivered" && (
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green-800 bg-green-100 px-2.5 py-1.5 rounded-full">
+                                      <CheckCircle2 size={14} strokeWidth={2} /> Delivered
+                                    </span>
+                                  )}
+                                  {order.status === "shipped" && (
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-purple-800 bg-purple-100 px-2.5 py-1.5 rounded-full">
+                                      <Truck size={14} strokeWidth={2} /> In transit
+                                    </span>
+                                  )}
+                                  {order.status === "cancelled" && (
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-800 bg-red-100 px-2.5 py-1.5 rounded-full">
+                                      <XCircle size={14} strokeWidth={2} /> Cancelled
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* ---------- PRODUCTS ---------- */}
+            {tab === "products" && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-[#6B7280]">
+                    {products.length} products · {products.filter((p) => p.is_active).length} visible in store
+                  </p>
+                  <Button
+                    onClick={() => { setShowAddForm((v) => !v); setEditingProduct(null); }}
+                    className="bg-[#2D5A4A] hover:bg-[#234739] text-white"
+                  >
+                    <Plus size={18} strokeWidth={2} className="mr-1" /> Add Product
+                  </Button>
+                </div>
+
+                {showAddForm && (
+                  <Card className="border-[#E8DCC4]/60">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">Add New Product</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <form onSubmit={handleAddProduct} className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label>Product Name</Label>
+                          <Input name="name" required placeholder="e.g. Prestige Prime Toilet Roll — 1 Pc" className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label>Description</Label>
+                          <Input name="description" placeholder="Short description shown on the product page" className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Selling Price (₹)</Label>
+                          <Input name="price" type="number" min="0" step="1" required placeholder="8" className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>MRP (₹) — optional</Label>
+                          <Input name="mrp" type="number" min="0" step="1" placeholder="70" className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Category</Label>
+                          <select name="category" className="w-full px-3 py-2 rounded-xl border border-[#E8DCC4]/60 bg-white text-[#3A3A3A] text-sm cursor-pointer">
+                            {CATEGORIES.map((c) => (
+                              <option key={c.id} value={c.id}>{c.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Stock Quantity</Label>
+                          <Input name="stock_quantity" type="number" min="0" step="1" defaultValue={100} className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label>Photo Path (optional)</Label>
+                          <Input name="image_url" placeholder="/products/product-29.jpg" className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="flex gap-3 sm:col-span-2">
+                          <Button type="submit" disabled={saving} className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white">
+                            <Save size={16} strokeWidth={2} className="mr-1" /> {saving ? "Saving..." : "Add Product"}
+                          </Button>
+                          <Button type="button" variant="outline" onClick={() => setShowAddForm(false)} className="border-[#E8DCC4] text-[#3A3A3A]">
+                            <X size={16} strokeWidth={2} className="mr-1" /> Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {editingProduct && (
+                  <Card className="border-[#2D5A4A]/40">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">Edit Product</CardTitle>
+                      <CardDescription className="text-[#6B7280] truncate">{editingProduct.name}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <form onSubmit={handleSaveProduct} className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label>Product Name</Label>
+                          <Input name="name" defaultValue={editingProduct.name} required className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label>Description</Label>
+                          <Input name="description" defaultValue={editingProduct.description || ""} className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Selling Price (₹)</Label>
+                          <Input name="price" type="number" min="0" step="1" defaultValue={editingProduct.price} required className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>MRP (₹)</Label>
+                          <Input name="mrp" type="number" min="0" step="1" defaultValue={editingProduct.mrp ?? ""} className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Category</Label>
+                          <select name="category" defaultValue={editingProduct.category || ""} className="w-full px-3 py-2 rounded-xl border border-[#E8DCC4]/60 bg-white text-[#3A3A3A] text-sm cursor-pointer">
+                            {CATEGORIES.map((c) => (
+                              <option key={c.id} value={c.id}>{c.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Stock Quantity</Label>
+                          <Input name="stock_quantity" type="number" min="0" step="1" defaultValue={editingProduct.stock_quantity} className="rounded-xl border-[#E8DCC4]/60" />
+                        </div>
+                        <label className="flex items-center gap-2 text-sm text-[#3A3A3A] sm:col-span-2 cursor-pointer">
+                          <input type="checkbox" name="is_active" defaultChecked={editingProduct.is_active} className="h-4 w-4 accent-[#2D5A4A]" />
+                          Visible in store
+                        </label>
+                        <div className="flex gap-3 sm:col-span-2">
+                          <Button type="submit" disabled={saving} className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white">
+                            <Save size={16} strokeWidth={2} className="mr-1" /> {saving ? "Saving..." : "Save Changes"}
+                          </Button>
+                          <Button type="button" variant="outline" onClick={() => setEditingProduct(null)} className="border-[#E8DCC4] text-[#3A3A3A]">
+                            <X size={16} strokeWidth={2} className="mr-1" /> Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {products.map((product) => (
+                    <Card key={product.id} className={`border-[#E8DCC4]/50 overflow-hidden ${!product.is_active ? "opacity-60" : ""}`}>
+                      <ProductImage src={product.image_url} alt={product.name} className="w-full" />
+                      <CardContent className="p-4 space-y-2">
+                        <p className="font-serif font-semibold text-[#3A3A3A] leading-snug line-clamp-2 min-h-[2.5rem]">{product.name}</p>
+                        <p className="text-xs text-[#6B7280]">{getCategoryLabel(product.category)}</p>
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="font-bold text-[#3A3A3A]">{formatMoney(Number(product.price))}</span>
+                          {product.mrp != null && Number(product.mrp) > Number(product.price) && (
+                            <span className="text-[#6B7280] line-through text-xs">MRP {formatMoney(Number(product.mrp))}</span>
+                          )}
+                        </div>
+                        <p className={`text-xs font-medium ${product.stock_quantity <= 5 ? "text-red-600" : "text-[#6B7280]"}`}>
+                          Stock: {product.stock_quantity}{product.stock_quantity <= 5 ? " (low)" : ""}
+                        </p>
+                        <div className="flex items-center gap-1.5 pt-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 border-[#E8DCC4] text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
+                            onClick={() => { setEditingProduct(product); setShowAddForm(false); }}
+                          >
+                            <Pencil size={14} strokeWidth={2} className="mr-1" /> Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-[#E8DCC4] text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
+                            onClick={() => handleToggleActive(product)}
+                            title={product.is_active ? "Hide from store" : "Show in store"}
+                          >
+                            {product.is_active ? <EyeOff size={14} strokeWidth={2} /> : <Eye size={14} strokeWidth={2} />}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-red-200 text-red-600 hover:bg-red-50"
+                            onClick={() => handleDeleteProduct(product)}
+                            title="Delete product"
+                          >
+                            <Trash2 size={14} strokeWidth={2} />
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ---------- CUSTOMERS ---------- */}
+            {tab === "customers" && (
+              <Card className="border-[#E8DCC4]/50">
+                <CardHeader>
+                  <CardTitle className="font-serif font-bold text-[#3A3A3A]">Registered Customers</CardTitle>
+                  <CardDescription className="text-[#6B7280]">Everyone who has created an account on your store</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {customers.length === 0 ? (
+                    <div className="py-12 text-center">
+                      <Users size={36} strokeWidth={1.5} className="mx-auto text-[#6B7280] mb-3" />
+                      <p className="font-serif font-semibold text-[#3A3A3A]">No customers yet</p>
+                      <p className="text-sm text-[#6B7280]">Customers who sign up will appear here.</p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse min-w-[640px]">
+                        <thead>
+                          <tr className="border-b border-[#E8DCC4]/50">
+                            <th className="py-3 text-xs font-medium text-[#6B7280] uppercase tracking-wider">Name</th>
+                            <th className="py-3 text-xs font-medium text-[#6B7280] uppercase tracking-wider">Email</th>
+                            <th className="py-3 text-xs font-medium text-[#6B7280] uppercase tracking-wider">Phone</th>
+                            <th className="py-3 text-xs font-medium text-[#6B7280] uppercase tracking-wider">City</th>
+                            <th className="py-3 text-xs font-medium text-[#6B7280] uppercase tracking-wider">Role</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {customers.map((c) => (
+                            <tr key={c.id} className="border-b border-[#E8DCC4]/40 hover:bg-[#FAF9F5] transition-colors">
+                              <td className="py-3 text-sm font-medium text-[#3A3A3A]">
+                                {c.first_name || c.last_name ? `${c.first_name || ""} ${c.last_name || ""}`.trim() : "—"}
+                              </td>
+                              <td className="py-3 text-sm text-[#6B7280]">{c.email || "—"}</td>
+                              <td className="py-3 text-sm text-[#6B7280]">{c.phone || "—"}</td>
+                              <td className="py-3 text-sm text-[#6B7280]">{c.city || "—"}</td>
+                              <td className="py-3 text-sm">
+                                {c.role === "owner" ? (
+                                  <span className="px-2 py-1 rounded-full text-[11px] font-bold bg-[#2D5A4A] text-white uppercase">Owner</span>
+                                ) : (
+                                  <span className="px-2 py-1 rounded-full text-[11px] font-medium bg-[#E8DCC4]/40 text-[#3A3A3A]">Customer</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default OwnerDashboard;

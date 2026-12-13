@@ -1,15 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ShoppingCart, User, Menu, X } from "lucide-react";
+import { ShoppingCart, User, Menu, X, LayoutDashboard } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { supabase } from "@/integrations/supabase/client";
 import Logo from "./Logo";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerHeader } from "@/components/ui/drawer";
 
 const Header = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const location = useLocation();
   const { itemCount } = useCart();
+
+  useEffect(() => {
+    const checkOwner = async (userId?: string) => {
+      if (!userId) {
+        setIsOwner(false);
+        return;
+      }
+      const { data } = await supabase.from("profiles").select("role").eq("id", userId).single();
+      setIsOwner(data?.role === "owner");
+    };
+
+    supabase.auth.getSession().then(({ data }) => checkOwner(data.session?.user?.id));
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      checkOwner(session?.user?.id);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   return (
     <>
@@ -39,6 +61,19 @@ const Header = () => {
                 >
                   Shop
                 </Link>
+                {isOwner && (
+                  <Link
+                    to="/owner"
+                    className={`px-3 py-2 rounded-lg transition-colors inline-flex items-center gap-1.5 ${
+                      location.pathname === "/owner"
+                        ? "text-white bg-[#2D5A4A]"
+                        : "text-[#2D5A4A] hover:bg-[#E8DCC4]/30"
+                    }`}
+                  >
+                    <LayoutDashboard size={16} strokeWidth={2} />
+                    Owner Dashboard
+                  </Link>
+                )}
               </nav>
             </div>
             <div className="flex items-center gap-4">
@@ -97,6 +132,16 @@ const Header = () => {
                 <span>Shopping Cart</span>
                 <span className="font-medium">{itemCount} items</span>
               </Link>
+              {isOwner && (
+                <Link
+                  to="/owner"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex px-4 py-3 rounded-xl bg-[#2D5A4A] text-white font-medium items-center gap-2 hover:bg-[#234739] transition-colors"
+                >
+                  <LayoutDashboard size={18} strokeWidth={2} />
+                  Owner Dashboard
+                </Link>
+              )}
             </nav>
             <div className="pt-4 border-t border-[#E8DCC4]/30">
               <Link
