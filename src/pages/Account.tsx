@@ -295,7 +295,7 @@ const Account = () => {
                       : "border-[#E8DCC4]/70 bg-white text-[#3A3A3A] hover:border-[#2D5A4A]/50"
                   }`}
                 >
-                  Pay Online — UPI / Card / Netbanking
+                  Pay Online (UPI / Card)
                 </button>
                 <button
                   type="button"

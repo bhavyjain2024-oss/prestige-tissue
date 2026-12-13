@@ -190,11 +190,7 @@ const Checkout = () => {
       }
 
       // Cash on Delivery — unchanged flow
-      const codOrder = await createOrder("confirmed", "pending");
-      // Email/WhatsApp the customer their order summary right away.
-      supabase.functions
-        .invoke("send-order-confirmation", { body: { orderId: codOrder.id } })
-        .catch((notifyErr) => console.error("Confirmation send failed:", notifyErr));
+      await createOrder("confirmed", "pending");
       clearCart();
       toast.success("Order placed!", {
         description: `Thank you for your order, ${formData.name}! Please keep ${formatINR(grandTotal)} ready for cash on delivery.`,
@@ -509,9 +505,9 @@ const Checkout = () => {
                       <ShieldCheck size={22} strokeWidth={2} className="text-[#2D5A4A]" />
                     </span>
                     <span className="flex-1 min-w-0">
-                      <span className="block font-semibold text-[#3A3A3A]">Pay Online — UPI, Card or Netbanking</span>
+                      <span className="block font-semibold text-[#3A3A3A]">Pay Online (UPI / Card)</span>
                       <span className="block text-sm text-[#6B7280]">
-                        Pay {formatINR(grandTotal)} now by UPI app, debit/credit card or netbanking — order confirms automatically once payment is verified
+                        Pay {formatINR(grandTotal)} now — order confirms automatically once payment is verified
                       </span>
                     </span>
                     <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "razorpay" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>

@@ -116,20 +116,6 @@ serve(async (req) => {
     if (updateError) throw updateError;
 
     console.log("[razorpay-verify] Payment verified", { orderId, razorpay_payment_id });
-
-    // Send the customer their confirmation (email + WhatsApp) with the full bill.
-    try {
-      await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-order-confirmation`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ orderId }),
-      });
-    } catch (notifyErr) {
-      console.error("[razorpay-verify] Confirmation send failed", { orderId, err: String(notifyErr) });
-    }
     return new Response(JSON.stringify({ verified: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

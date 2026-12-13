@@ -210,8 +210,8 @@ export default function RazorpayPayment({
 
       <p className="text-xs text-[#6B7280] text-center flex items-center justify-center gap-1.5 px-2">
         <ShieldCheck size={14} strokeWidth={2} className="text-[#2D5A4A] shrink-0" />
-        Pay by UPI (GPay / PhonePe / Paytm), debit/credit card or netbanking. Your order is
-        confirmed automatically as soon as the payment is verified — no need to tell us anything.
+        Pay by UPI (GPay / PhonePe / Paytm), card or netbanking. Your order is confirmed
+        automatically as soon as the payment is verified — no need to tell us anything.
       </p>
 
       <Button
