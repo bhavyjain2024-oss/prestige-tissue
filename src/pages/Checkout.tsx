@@ -39,8 +39,8 @@ const Checkout = () => {
         .insert({
           user_id: userId,
           email: formData.email,
-          first_name: formData.firstName,
-          last_name: formData.lastName,
+          first_name: formData.name,
+          last_name: "",
           phone: formData.phone,
           address: formData.address,
           city: formData.city,
@@ -77,7 +77,7 @@ const Checkout = () => {
 
       clearCart();
       toast.success("Order placed!", {
-        description: `Thank you for your order, ${formData.firstName}!`,
+        description: `Thank you for your order, ${formData.name}!`,
       });
       navigate("/account");
     } catch (err) {
@@ -170,31 +170,17 @@ const Checkout = () => {
                 <CardDescription className="text-[#6B7280]">Enter your delivery details</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 px-4 sm:px-6 pb-4 sm:pb-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName" className="font-medium text-[#3A3A3A]">First Name</Label>
-                    <Input
-                      id="firstName"
-                      autoComplete="given-name"
-                      placeholder="John"
-                      value={formData.firstName}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, firstName: e.target.value }))}
-                      required
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName" className="font-medium text-[#3A3A3A]">Last Name</Label>
-                    <Input
-                      id="lastName"
-                      autoComplete="family-name"
-                      placeholder="Doe"
-                      value={formData.lastName}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, lastName: e.target.value }))}
-                      required
-                      className={inputClass}
-                    />
-                  </div>
+                <div className="space-y-2">
+                  <Label htmlFor="name" className="font-medium text-[#3A3A3A]">Name</Label>
+                  <Input
+                    id="name"
+                    autoComplete="name"
+                    placeholder="Your full name"
+                    value={formData.name}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                    required
+                    className={inputClass}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email" className="font-medium text-[#3A3A3A]">Email</Label>
@@ -314,8 +300,7 @@ const Checkout = () => {
 
 function useFormState() {
   const [data, setData] = useState({
-    firstName: "",
-    lastName: "",
+    name: "",
     email: "",
     phone: "",
     address: "",
