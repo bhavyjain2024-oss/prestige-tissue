@@ -29,6 +29,7 @@ const Index = () => {
           .from("products")
           .select("*")
           .eq("is_active", true)
+          .order("image_url")
           .limit(8);
 
         if (error) throw error;

@@ -30,7 +30,7 @@ const Products = () => {
           .from("products")
           .select("*")
           .eq("is_active", true)
-          .order("name");
+          .order("image_url");
 
         if (error) throw error;
         const allProducts = (data || []) as Product[];

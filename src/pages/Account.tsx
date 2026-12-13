@@ -258,7 +258,7 @@ const Account = () => {
                               {new Date(order.created_at).toLocaleDateString()}
                             </td>
                             <td className="py-4 text-sm font-medium text-[#3A3A3A]">
-                              ${order.total.toFixed(2)}
+                              ₹{order.total.toFixed(0)}
                             </td>
                             <td className="py-4 text-sm">
                               <span className={`px-2 py-1 rounded-full text-xs font-medium ${

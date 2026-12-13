@@ -15,7 +15,7 @@ const Checkout = () => {
   const [formData, setFormData] = useFormState();
   const [submitting, setSubmitting] = useState(false);
 
-  const shippingTotal = total >= 50 ? 0 : 5.99;
+  const shippingTotal = total >= 499 ? 0 : 49;
   const grandTotal = total + shippingTotal;
 
   if (items.length === 0) {
@@ -215,23 +215,23 @@ const Checkout = () => {
                     </div>
                     <div className="flex-1">
                       <h4 className="font-medium text-[#3A3A3A]">{item.name}</h4>
-                      <p className="text-sm text-[#6B7280]">${item.price.toFixed(2)} × {item.quantity}</p>
+                      <p className="text-sm text-[#6B7280]">₹{item.price.toFixed(0)} × {item.quantity}</p>
                     </div>
-                    <span className="font-medium text-[#3A3A3A]">${(item.price * item.quantity).toFixed(2)}</span>
+                    <span className="font-medium text-[#3A3A3A]">₹{(item.price * item.quantity).toFixed(0)}</span>
                   </div>
                 ))}
                 <div className="flex justify-between text-sm text-[#6B7280]">
                   <span>Subtotal</span>
-                  <span>${total.toFixed(2)}</span>
+                  <span>₹{total.toFixed(0)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-[#6B7280]">
                   <span>Shipping</span>
-                  <span>{shippingTotal === 0 ? "Free" : `$${shippingTotal.toFixed(2)}`}</span>
+                  <span>{shippingTotal === 0 ? "Free" : `₹${shippingTotal.toFixed(0)}`}</span>
                 </div>
                 <div className="h-px bg-[#E8DCC4]/30 my-2" />
                 <div className="flex justify-between text-lg font-serif font-bold text-[#3A3A3A]">
                   <span>Total</span>
-                  <span>${grandTotal.toFixed(2)}</span>
+                  <span>₹{grandTotal.toFixed(0)}</span>
                 </div>
               </CardContent>
             </Card>

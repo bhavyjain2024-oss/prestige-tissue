@@ -51,7 +51,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </CardHeader>
       <CardFooter className="p-4 pt-0">
         <div className="flex items-center justify-between">
-          <span className="font-serif font-bold text-[#3A3A3A] text-lg">${product.price.toFixed(2)}</span>
+          <span className="font-serif font-bold text-[#3A3A3A] text-lg">₹{product.price.toFixed(0)}</span>
           <Button
             size="sm"
             className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white px-3 py-2"

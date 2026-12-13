@@ -98,7 +98,7 @@ const ProductDetail = () => {
                 </CardDescription>
               </CardHeader>
               <div className="flex items-center gap-4">
-                <span className="text-3xl font-serif font-bold text-[#3A3A3A]">${product.price.toFixed(2)}</span>
+                <span className="text-3xl font-serif font-bold text-[#3A3A3A]">₹{product.price.toFixed(0)}</span>
                 <span className="text-sm text-[#6B7280] bg-[#E8DCC4]/30 text-[#2D5A4A] px-3 py-1 rounded-full">
                   In Stock ({product.stock_quantity})
                 </span>
@@ -154,7 +154,7 @@ const ProductDetail = () => {
             <div className="grid grid-cols-2 gap-4 text-sm text-[#6B7280]">
               <div className="flex items-center gap-2">
                 <Truck size={16} strokeWidth={2} />
-                <span>Free shipping on orders over $50</span>
+                <span>Free shipping on orders over ₹499</span>
               </div>
               <div className="flex items-center gap-2">
                 <Phone size={16} strokeWidth={2} />

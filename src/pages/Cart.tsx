@@ -59,7 +59,7 @@ const Cart = () => {
                     </div>
                     <div className="md:col-span-6 flex flex-col justify-center">
                       <h3 className="font-serif font-semibold text-[#3A3A3A]">{item.name}</h3>
-                      <p className="text-sm text-[#6B7280] mt-1">${item.price.toFixed(2)} each</p>
+                      <p className="text-sm text-[#6B7280] mt-1">₹{item.price.toFixed(0)} each</p>
                     </div>
                     <div className="md:col-span-3 flex items-center justify-end">
                       <div className="flex items-center gap-3">
@@ -109,18 +109,18 @@ const Cart = () => {
               <CardContent className="space-y-4">
                 <div className="flex justify-between text-sm">
                   <span className="text-[#6B7280]">Subtotal</span>
-                  <span className="font-medium text-[#3A3A3A]">${total.toFixed(2)}</span>
+                  <span className="font-medium text-[#3A3A3A]">₹{total.toFixed(0)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-[#6B7280]">Shipping</span>
                   <span className="font-medium text-[#3A3A3A]">
-                    {total >= 50 ? "Free" : "$5.99"}
+                    {total >= 499 ? "Free" : "₹49"}
                   </span>
                 </div>
                 <div className="h-px bg-[#E8DCC4]/30 my-2" />
                 <div className="flex justify-between text-lg font-serif font-bold text-[#3A3A3A]">
                   <span>Total</span>
-                  <span>${(total + (total >= 50 ? 0 : 5.99)).toFixed(2)}</span>
+                  <span>₹{(total + (total >= 499 ? 0 : 49)).toFixed(0)}</span>
                 </div>
               </CardContent>
               <CardFooter>
