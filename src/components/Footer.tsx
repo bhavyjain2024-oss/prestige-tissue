@@ -1,47 +1,15 @@
-import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Phone, MapPin, LayoutDashboard } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Site footer shown at the very end of every page.
- * The Owner Dashboard link lives here — at the end of the page —
- * and is only visible to the signed-in owner account.
+ * The Owner Dashboard link lives here — directly below the address,
+ * at the lower end of the page. It is always visible; the dashboard
+ * itself (/owner) is protected and only opens for the owner account
+ * (bhavyjain2024@gmail.com).
  */
 export default function Footer() {
-  const [isOwner, setIsOwner] = useState(false);
   const location = useLocation();
-
-  useEffect(() => {
-    const OWNER_EMAIL = "bhavyjain2024@gmail.com";
-    const checkOwner = async (userId?: string, email?: string) => {
-      if (!userId) {
-        setIsOwner(false);
-        return;
-      }
-      if (email?.toLowerCase() === OWNER_EMAIL) {
-        setIsOwner(true);
-        return;
-      }
-      const { data } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", userId)
-        .single();
-      setIsOwner(data?.role === "owner");
-    };
-
-    supabase.auth.getSession().then(({ data }) =>
-      checkOwner(data.session?.user?.id, data.session?.user?.email)
-    );
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      checkOwner(session?.user?.id, session?.user?.email);
-    });
-    return () => subscription.unsubscribe();
-  }, []);
 
   return (
     <footer className="bg-[#2D5A4A] text-white">
@@ -71,8 +39,8 @@ export default function Footer() {
           </p>
         </div>
 
-        {/* Owner Dashboard — directly below the address, at the lower end of the page (owner accounts only) */}
-        {isOwner && location.pathname !== "/owner" && (
+        {/* Owner Dashboard — directly below the address, at the lower end of the page */}
+        {location.pathname !== "/owner" && (
           <div className="mt-6">
             <Link
               to="/owner"
