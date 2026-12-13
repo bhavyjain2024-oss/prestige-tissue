@@ -27,7 +27,17 @@ const Checkout = () => {
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   // UPI flow: once the order is created we show the payment gateway.
-  const [pendingOrder, setPendingOrder] = useState<{ id: string; ref: string } | null>(null);
+  // The cart is cleared at that point, so we snapshot the order's items and
+  // totals here — the payment step must keep showing the full bill (products,
+  // subtotal, delivery charge and grand total) even with an empty cart.
+  const [pendingOrder, setPendingOrder] = useState<{
+    id: string;
+    ref: string;
+    items: typeof items;
+    subtotal: number;
+    shipping: number;
+    total: number;
+  } | null>(null);
   const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   useEffect(() => {
@@ -47,6 +57,13 @@ const Checkout = () => {
 
   const shippingTotal = getDeliveryCharge(total);
   const grandTotal = total + shippingTotal;
+
+  // What the order summary shows: live cart before ordering, the frozen
+  // snapshot while paying (cart is already cleared by then).
+  const summaryItems = pendingOrder ? pendingOrder.items : items;
+  const summarySubtotal = pendingOrder ? pendingOrder.subtotal : total;
+  const summaryShipping = pendingOrder ? pendingOrder.shipping : shippingTotal;
+  const summaryTotal = pendingOrder ? pendingOrder.total : grandTotal;
 
   // Empty cart → back to cart (unless we're mid-payment for a created order)
   useEffect(() => {
@@ -124,8 +141,18 @@ const Checkout = () => {
         // with the exact bill amount. The order is marked paid only after the
         // customer confirms payment in the gateway.
         const order = await createOrder("pending", "pending");
+        // Snapshot BEFORE clearing the cart so the payment step keeps
+        // showing the products and the correct totals.
+        const snapshot = {
+          id: order.id,
+          ref: shortOrderRef(order.id),
+          items: items.map((item) => ({ ...item })),
+          subtotal: total,
+          shipping: shippingTotal,
+          total: grandTotal,
+        };
         clearCart();
-        setPendingOrder({ id: order.id, ref: shortOrderRef(order.id) });
+        setPendingOrder(snapshot);
         toast.success(`Order ${shortOrderRef(order.id)} created`, {
           description: `Pay ${formatINR(grandTotal)} now to complete your order.`,
         });
@@ -214,7 +241,7 @@ const Checkout = () => {
                 <CardTitle className="font-serif font-bold text-[#3A3A3A]">Order Summary</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 px-4 sm:px-6 pb-4 sm:pb-6">
-                {items.map((item) => (
+                {summaryItems.map((item) => (
                   <div key={item.id} className="flex items-center gap-3 sm:gap-4 pb-4 border-b border-[#E8DCC4]/30 last:border-0 last:pb-0">
                     <ProductImage
                       src={item.image_url}
@@ -230,23 +257,23 @@ const Checkout = () => {
                 ))}
                 <div className="flex justify-between text-sm text-[#6B7280]">
                   <span>Subtotal</span>
-                  <span>₹{total.toFixed(0)}</span>
+                  <span>₹{summarySubtotal.toFixed(0)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-[#6B7280]">
                   <span>Delivery Charge</span>
                   <span>
-                    {shippingTotal === 0 ? (
+                    {summaryShipping === 0 ? (
                       <span className="text-[#2D5A4A] font-semibold">FREE</span>
                     ) : (
-                      `₹${shippingTotal.toFixed(0)}`
+                      `₹${summaryShipping.toFixed(0)}`
                     )}
                   </span>
                 </div>
-                <DeliveryNotice subtotal={total} />
+                <DeliveryNotice subtotal={summarySubtotal} />
                 <div className="h-px bg-[#E8DCC4]/30 my-2" />
                 <div className="flex justify-between text-lg font-serif font-bold text-[#3A3A3A]">
                   <span>Total</span>
-                  <span>₹{grandTotal.toFixed(0)}</span>
+                  <span>₹{summaryTotal.toFixed(0)}</span>
                 </div>
                 {pendingOrder && (
                   <p className="text-sm text-[#2D5A4A] font-medium">
@@ -280,7 +307,7 @@ const Checkout = () => {
                 <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
                   <CardTitle className="font-serif font-bold text-[#3A3A3A]">Pay with UPI</CardTitle>
                   <CardDescription className="text-[#6B7280]">
-                    Tap below to open GPay / PhonePe / Paytm — {formatINR(grandTotal)} is already
+                    Tap below to open GPay / PhonePe / Paytm — {formatINR(pendingOrder.total)} is already
                     filled in for order {pendingOrder.ref}.
                   </CardDescription>
                 </CardHeader>
@@ -288,7 +315,7 @@ const Checkout = () => {
                   <UpiPaymentGateway
                     payeeUpiId={upiId}
                     payeeName={payeeName}
-                    amount={grandTotal}
+                    amount={pendingOrder.total}
                     orderId={pendingOrder.id}
                     orderRef={pendingOrder.ref}
                     onPaid={handleUpiPaid}
