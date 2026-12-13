@@ -44,6 +44,25 @@ const Login = () => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      toast.error("Please enter your email address above first, then tap Forgot Password");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: new URL("/reset-password", window.location.origin).href,
+      });
+      if (error) throw error;
+      toast.success("Password reset email sent! Check your inbox for bhavyjain2024@gmail.com");
+    } catch (err: any) {
+      toast.error(err.message || "Could not send reset email. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF9F5] flex items-center justify-center px-4 py-8 sm:py-12">
       <Card className="w-full max-w-md shadow-2xl border-[#E8DCC4]/50">
@@ -82,7 +101,19 @@ const Login = () => {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password" className="font-medium text-[#3A3A3A]">Password</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="password" className="font-medium text-[#3A3A3A]">Password</Label>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    disabled={loading}
+                    className="text-sm text-[#2D5A4A] font-medium hover:underline inline-flex items-center min-h-[44px] px-1 disabled:opacity-60"
+                  >
+                    Forgot Password?
+                  </button>
+                )}
+              </div>
               <div className="relative">
                 <Lock size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none" />
                 <Input
