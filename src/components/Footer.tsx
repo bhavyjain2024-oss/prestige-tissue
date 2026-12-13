@@ -64,9 +64,9 @@ export default function Footer() {
           </p>
         </div>
 
-        {/* Owner Dashboard — kept at the very end of the page, owner accounts only */}
+        {/* Owner Dashboard — directly below the address, at the lower end of the page (owner accounts only) */}
         {isOwner && location.pathname !== "/owner" && (
-          <div className="mt-8">
+          <div className="mt-5">
             <Link
               to="/owner"
               className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-full bg-white/10 border border-white/25 text-sm font-medium text-white hover:bg-white/20 transition-colors"
@@ -77,7 +77,7 @@ export default function Footer() {
           </div>
         )}
 
-        <p className="text-xs text-white/50 mt-6 pb-safe">
+        <p className="text-xs text-white/50 mt-5 pb-safe">
           © {new Date().getFullYear()} Prestige Tissues by Laxmi Eco Ware. All rights reserved.
         </p>
       </div>
