@@ -58,6 +58,12 @@ type Order = {
   payment_method?: string | null;
   upi_ref?: string | null;
   paid_at?: string | null;
+  razorpay_order_id?: string | null;
+  razorpay_payment_id?: string | null;
+  payment_verified_at?: string | null;
+  payment_verified_by?: string | null;
+  payment_claim_ref?: string | null;
+  payment_claim_at?: string | null;
   created_at: string;
 };
 
@@ -95,7 +101,7 @@ type Customer = {
   role: string | null;
 };
 
-type Tab = "overview" | "orders" | "products" | "customers" | "payments";
+type Tab = "overview" | "orders" | "products" | "customers" | "payments" | "verify";
 
 const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
 
@@ -137,6 +143,8 @@ const OwnerDashboard = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
   const [upiQrUrl, setUpiQrUrl] = useState<string | null>(null);
   const [upiId, setUpiId] = useState("");
@@ -216,6 +224,19 @@ const OwnerDashboard = () => {
     });
   }, [orders, orderSearch, orderStatusFilter]);
 
+  // Direct-UPI orders awaiting the owner's manual verification. Razorpay
+  // orders never appear here — they are verified automatically by signature.
+  const pendingVerifications = useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          o.payment_method === "upi" &&
+          o.payment_status !== "paid" &&
+          o.status !== "cancelled"
+      ),
+    [orders]
+  );
+
   const itemsByOrder = useMemo(() => {
     const map = new Map<string, OrderItem[]>();
     for (const item of orderItems) {
@@ -237,6 +258,53 @@ const OwnerDashboard = () => {
     } else {
       toast.success(`Order marked as ${newStatus}`);
     }
+  };
+
+  // Owner confirms a direct-UPI payment after checking their bank/UPI app.
+  const handleVerifyPayment = async (order: Order) => {
+    setVerifyingId(order.id);
+    const now = new Date().toISOString();
+    const { error } = await supabase
+      .from("orders")
+      .update({
+        payment_status: "paid",
+        status: "confirmed",
+        payment_verified_at: now,
+        payment_verified_by: "owner",
+        paid_at: now,
+      })
+      .eq("id", order.id);
+    setVerifyingId(null);
+    if (error) {
+      toast.error("Could not verify payment: " + error.message);
+      return;
+    }
+    setOrders((list) =>
+      list.map((o) =>
+        o.id === order.id
+          ? { ...o, payment_status: "paid", status: "confirmed", payment_verified_at: now, payment_verified_by: "owner", paid_at: now }
+          : o
+      )
+    );
+    toast.success(`Payment verified — order #${order.id.slice(0, 8).toUpperCase()} confirmed`);
+  };
+
+  const handleRejectPayment = async (order: Order) => {
+    if (!window.confirm(`Reject payment for order #${order.id.slice(0, 8).toUpperCase()}? The order will be cancelled.`)) return;
+    setVerifyingId(order.id);
+    const { error } = await supabase
+      .from("orders")
+      .update({ status: "cancelled", payment_status: "failed" })
+      .eq("id", order.id);
+    setVerifyingId(null);
+    if (error) {
+      toast.error("Could not reject payment: " + error.message);
+      return;
+    }
+    setOrders((list) =>
+      list.map((o) => (o.id === order.id ? { ...o, status: "cancelled", payment_status: "failed" } : o))
+    );
+    toast.success("Payment rejected — order cancelled");
   };
 
   const handleSaveProduct = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -389,6 +457,11 @@ const OwnerDashboard = () => {
     { id: "products", label: `Products (${products.length})`, icon: <Package size={18} strokeWidth={2} /> },
     { id: "customers", label: `Customers (${customers.length})`, icon: <Users size={18} strokeWidth={2} /> },
     { id: "payments", label: "Payments", icon: <QrCode size={18} strokeWidth={2} /> },
+    {
+      id: "verify",
+      label: `Verify Payments${pendingVerifications.length > 0 ? ` (${pendingVerifications.length})` : ""}`,
+      icon: <ShieldAlert size={18} strokeWidth={2} />,
+    },
   ];
 
   return (
@@ -626,8 +699,33 @@ const OwnerDashboard = () => {
                                     <p className="text-[#6B7280]">Shipping: {formatMoney(Number(order.shipping))}</p>
                                     <p className="text-[#3A3A3A] font-semibold">Total: {formatMoney(Number(order.total))}</p>
                                     <p className="text-xs text-[#6B7280] capitalize">
-                                      Payment: {order.payment_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status}
+                                      Payment:{" "}
+                                      {order.payment_method === "razorpay"
+                                        ? "Online (Razorpay)"
+                                        : order.payment_method === "upi"
+                                          ? "UPI (Direct)"
+                                          : "Cash on Delivery"}{" "}
+                                      · {order.payment_status}
                                     </p>
+                                    {order.payment_method === "razorpay" && order.razorpay_payment_id && (
+                                      <p className="text-xs text-[#6B7280]">
+                                        Razorpay Payment ID:{" "}
+                                        <span className="font-medium text-[#3A3A3A]">{order.razorpay_payment_id}</span>
+                                      </p>
+                                    )}
+                                    {order.payment_verified_by && (
+                                      <p className="text-xs text-[#6B7280]">
+                                        Verified:{" "}
+                                        <span className="font-medium text-[#3A3A3A]">
+                                          {order.payment_verified_by === "owner"
+                                            ? "By you (owner)"
+                                            : order.payment_verified_by === "razorpay-webhook"
+                                              ? "Automatically (Razorpay webhook)"
+                                              : "Automatically (Razorpay)"}
+                                        </span>
+                                        {order.payment_verified_at && ` · ${formatDate(order.payment_verified_at)}`}
+                                      </p>
+                                    )}
                                     {order.payment_method === "upi" && order.upi_ref && (
                                       <p className="text-xs text-[#6B7280]">
                                         UPI Ref: <span className="font-medium text-[#3A3A3A]">{order.upi_ref}</span>
@@ -925,6 +1023,85 @@ const OwnerDashboard = () => {
               </Card>
             )}
 
+            {/* ---------- VERIFY PAYMENTS ---------- */}
+            {tab === "verify" && (
+              <div className="space-y-6">
+                <Card className="border-[#E8DCC4]/50">
+                  <CardHeader>
+                    <CardTitle className="font-serif font-bold text-[#3A3A3A] flex items-center gap-2">
+                      <ShieldAlert size={20} strokeWidth={2} className="text-[#2D5A4A]" />
+                      Verify Direct-UPI Payments
+                    </CardTitle>
+                    <CardDescription className="text-[#6B7280]">
+                      Customers can no longer mark their own payment as done. For direct-UPI
+                      orders below, check your bank / UPI app for the exact amount, then approve.
+                      Razorpay (Pay Online) orders are verified automatically and never appear here.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {pendingVerifications.length === 0 ? (
+                      <div className="py-10 text-center">
+                        <CheckCircle2 size={36} strokeWidth={1.5} className="mx-auto text-[#2D5A4A] mb-3" />
+                        <p className="font-serif font-semibold text-[#3A3A3A]">All caught up</p>
+                        <p className="text-sm text-[#6B7280]">No direct-UPI payments are waiting for verification.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {pendingVerifications.map((order) => {
+                          const items = itemsByOrder.get(order.id) || [];
+                          return (
+                            <div key={order.id} className="border border-amber-200 bg-amber-50/60 rounded-2xl px-4 py-4 space-y-3">
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-[#3A3A3A]">
+                                    #{order.id.slice(0, 8).toUpperCase()} · {order.first_name} {order.last_name}
+                                  </p>
+                                  <p className="text-xs text-[#6B7280]">
+                                    {formatDate(order.created_at)} · {order.email}
+                                    {order.phone ? ` · ${order.phone}` : ""}
+                                  </p>
+                                  {items.length > 0 && (
+                                    <p className="text-xs text-[#6B7280] mt-1">
+                                      {items.map((i) => `${i.product_name} × ${i.quantity}`).join(", ")}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <p className="text-lg font-serif font-bold text-[#3A3A3A]">{formatMoney(Number(order.total))}</p>
+                                  <p className="text-[11px] text-[#6B7280]">
+                                    Subtotal {formatMoney(Number(order.subtotal))} + Delivery {formatMoney(Number(order.shipping))}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <Button
+                                  onClick={() => handleVerifyPayment(order)}
+                                  disabled={verifyingId === order.id}
+                                  className="flex-1 min-h-[48px] bg-[#2D5A4A] hover:bg-[#234a3d] text-white font-serif disabled:opacity-60"
+                                >
+                                  <CheckCircle2 size={18} strokeWidth={2} className="mr-2" />
+                                  {verifyingId === order.id ? "Verifying..." : "I received this payment — Confirm Order"}
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  onClick={() => handleRejectPayment(order)}
+                                  disabled={verifyingId === order.id}
+                                  className="min-h-[48px] border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-60"
+                                >
+                                  <XCircle size={18} strokeWidth={2} className="mr-2" />
+                                  Not received — Reject
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
             {/* ---------- PAYMENTS ---------- */}
             {tab === "payments" && (
               <div className="grid lg:grid-cols-2 gap-6 items-start">
@@ -993,9 +1170,9 @@ const OwnerDashboard = () => {
                     </CardHeader>
                     <CardContent className="space-y-3 text-sm text-[#6B7280]">
                       <p><span className="font-semibold text-[#3A3A3A]">Cash on Delivery:</span> Customer pays in cash when the order is delivered. The order shows as payment pending until you collect it.</p>
-                      <p><span className="font-semibold text-[#3A3A3A]">UPI:</span> Customer places the order, then taps "Pay with GPay / PhonePe / Paytm". Their UPI app opens with your UPI ID and the exact bill amount pre-filled — they just enter their UPI PIN. On a computer, they scan a QR code generated for that exact amount.</p>
-                      <p>After paying, the customer taps "I have paid" (and can add their UPI reference number). The order then shows as <span className="font-semibold text-[#3A3A3A]">paid</span> in the Orders tab, with the UPI ref and payment time. If they close the app mid-payment, they can finish paying anytime from My Account → Orders → Pay Now.</p>
-                      <p>Money goes straight to your bank account — always cross-check the UPI ref in your bank app for large orders.</p>
+                      <p><span className="font-semibold text-[#3A3A3A]">Pay Online (Razorpay) — recommended:</span> Customer pays by UPI, card or netbanking in Razorpay's secure checkout. The system verifies the payment signature on the server and confirms the order automatically — the customer cannot fake it, and there is no "I have paid" button. A Razorpay webhook provides a second automatic confirmation.</p>
+                      <p><span className="font-semibold text-[#3A3A3A]">UPI (Direct):</span> Customer's UPI app opens with your UPI ID and the exact bill amount pre-filled. The order stays <span className="font-semibold text-[#3A3A3A]">pending</span> until you check your bank/UPI app and approve it in the <span className="font-semibold text-[#3A3A3A]">Verify Payments</span> tab. Customers can no longer confirm their own payment.</p>
+                      <p>If a customer closes the app mid-payment, they can finish paying anytime from My Account → Orders → Pay Now.</p>
                     </CardContent>
                   </Card>
                 </div>

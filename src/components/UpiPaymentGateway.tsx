@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Smartphone,
   QrCode,
@@ -11,7 +9,6 @@ import {
   ExternalLink,
   ShieldCheck,
   Loader2,
-  BadgeCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -33,12 +30,8 @@ interface UpiPaymentGatewayProps {
   orderId: string;
   /** Short order reference shown to the customer, e.g. #A1B2C3D4 */
   orderRef: string;
-  /** Called when the customer confirms they have paid (with optional UPI ref) */
-  onPaid: (upiRef: string | null) => void;
   /** Called when the customer cancels / goes back */
   onCancel: () => void;
-  /** True while the parent is saving the payment confirmation */
-  confirming?: boolean;
 }
 
 /**
@@ -48,8 +41,10 @@ interface UpiPaymentGatewayProps {
  *   customer's UPI app directly with the exact bill amount pre-filled.
  * - On desktop: a QR code generated from the same UPI link (amount included),
  *   plus a "Open UPI App" button.
- * - After paying, the customer taps "I have paid" and can paste their UPI
- *   reference number so the store can match the payment to the order.
+ * - There is deliberately NO "I have paid" button: a customer's claim is
+ *   not proof of payment. The store owner verifies every direct-UPI payment
+ *   in the Owner Dashboard before the order is confirmed. (The primary,
+ *   automatic path is Razorpay — see RazorpayPayment.)
  */
 export default function UpiPaymentGateway({
   payeeUpiId,
@@ -57,15 +52,11 @@ export default function UpiPaymentGateway({
   amount,
   orderId,
   orderRef,
-  onPaid,
   onCancel,
-  confirming = false,
 }: UpiPaymentGatewayProps) {
   const mobile = useMemo(() => isMobileDevice(), []);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [upiRef, setUpiRef] = useState("");
-  const [showRefField, setShowRefField] = useState(false);
   const [openingApp, setOpeningApp] = useState<UpiAppId | null>(null);
 
   const note = `Prestige Tissues order ${orderRef}`;
@@ -246,65 +237,28 @@ export default function UpiPaymentGateway({
         </Button>
       </div>
 
-      {/* Confirmation */}
+      {/* No self-confirmation: the owner verifies the payment in the dashboard */}
       <div className="space-y-3">
-        {showRefField ? (
-          <div className="space-y-2">
-            <Label htmlFor="upiRef" className="font-medium text-[#3A3A3A]">
-              UPI Reference Number <span className="text-[#6B7280] font-normal">(optional)</span>
-            </Label>
-            <Input
-              id="upiRef"
-              inputMode="text"
-              autoComplete="off"
-              placeholder="e.g. 123456789012"
-              value={upiRef}
-              onChange={(e) => setUpiRef(e.target.value)}
-              className="h-12 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-            />
-            <p className="text-xs text-[#6B7280]">
-              You'll find this in your UPI app's payment history. It helps us match your payment to
-              order {orderRef} instantly.
-            </p>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowRefField(true)}
-            className="text-sm text-[#2D5A4A] font-medium underline underline-offset-2"
-          >
-            I have a UPI reference number to add
-          </button>
-        )}
-
-        <Button
-          type="button"
-          onClick={() => onPaid(upiRef.trim() || null)}
-          disabled={confirming}
-          className="w-full min-h-[56px] rounded-2xl bg-[#2D5A4A] hover:bg-[#234a3d] text-white font-serif text-lg disabled:opacity-60"
-        >
-          {confirming ? (
-            <Loader2 size={20} strokeWidth={2} className="animate-spin mr-2" />
-          ) : (
-            <BadgeCheck size={20} strokeWidth={2} className="mr-2" />
-          )}
-          {confirming ? "Confirming..." : `I have paid ${formatINR(amount)}`}
-        </Button>
-
-        <p className="text-xs text-[#6B7280] text-center flex items-center justify-center gap-1.5 px-2">
-          <ShieldCheck size={14} strokeWidth={2} className="text-[#2D5A4A] shrink-0" />
-          Payment goes directly to the store's bank account via UPI. Your order is confirmed once
-          you tap the button above.
-        </p>
+        <div className="rounded-2xl border border-[#E8DCC4]/70 bg-[#FAF9F5] px-4 py-3.5 space-y-1.5">
+          <p className="text-sm font-medium text-[#3A3A3A] flex items-center gap-2">
+            <ShieldCheck size={16} strokeWidth={2} className="text-[#2D5A4A] shrink-0" />
+            After paying, your order is confirmed automatically
+          </p>
+          <p className="text-xs text-[#6B7280] leading-relaxed">
+            The store verifies your payment in its dashboard and confirms order {orderRef} —
+            usually within a few minutes. You don't need to do anything else. If you paid but
+            don't see confirmation, please contact the store with your UPI transaction ID from
+            your UPI app's history.
+          </p>
+        </div>
 
         <Button
           type="button"
           variant="ghost"
           onClick={onCancel}
-          disabled={confirming}
           className="w-full min-h-[44px] text-[#6B7280] hover:text-[#3A3A3A]"
         >
-          Cancel — I'll pay later
+          Done — I'll check My Account later
         </Button>
       </div>
     </div>

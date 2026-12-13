@@ -9,6 +9,7 @@ import { ChevronLeft, ShieldCheck, Truck, CheckCircle2, Banknote, Smartphone, Al
 import { supabase } from "@/integrations/supabase/client";
 import ProductImage from "@/components/ProductImage";
 import UpiPaymentGateway from "@/components/UpiPaymentGateway";
+import RazorpayPayment from "@/components/RazorpayPayment";
 import DeliveryNotice from "@/components/DeliveryNotice";
 import { getDeliveryCharge, DELIVERY_CHARGE, FREE_DELIVERY_THRESHOLD } from "@/lib/delivery";
 import { formatINR, shortOrderRef } from "@/lib/upi";
@@ -22,12 +23,12 @@ const Checkout = () => {
   const { items, total, clearCart } = useCart();
   const [formData, setFormData] = useFormState();
   const [submitting, setSubmitting] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "upi">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "upi" | "razorpay">("cash");
   const [upiId, setUpiId] = useState<string | null>(null);
   const [payeeName, setPayeeName] = useState<string>(DEFAULT_PAYEE_NAME);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
-  // UPI flow: once the order is created we show the payment gateway.
+  // Online payment flow: once the order is created we show the payment step.
   // The cart is cleared at that point, so we snapshot the order's items and
   // totals here — the payment step must keep showing the full bill (products,
   // subtotal, delivery charge and grand total) even with an empty cart.
@@ -48,7 +49,9 @@ const Checkout = () => {
       return null;
     }
   });
-  const [confirmingPayment, setConfirmingPayment] = useState(false);
+  // Which online method the pending order uses: "razorpay" (auto-verified) or
+  // "upi" (direct UPI, owner-verified in the dashboard).
+  const [pendingMethod, setPendingMethod] = useState<"razorpay" | "upi">("razorpay");
 
   useEffect(() => {
     supabase
@@ -146,15 +149,17 @@ const Checkout = () => {
     setSubmitting(true);
 
     try {
-      if (paymentMethod === "upi") {
-        if (!upiId) {
+      if (paymentMethod === "upi" || paymentMethod === "razorpay") {
+        if (paymentMethod === "upi" && !upiId) {
           toast.error("UPI is not set up yet. Please choose Cash on Delivery.");
           setSubmitting(false);
           return;
         }
-        // Create the order first (payment pending), then open the UPI gateway
-        // with the exact bill amount. The order is marked paid only after the
-        // customer confirms payment in the gateway.
+        // Create the order first (payment pending), then show the payment
+        // step. Razorpay orders are confirmed automatically once the server
+        // verifies the payment signature; direct-UPI orders are confirmed by
+        // the owner after checking the bank/UPI app. The customer never
+        // confirms payment themselves.
         const order = await createOrder("pending", "pending");
         // Snapshot BEFORE clearing the cart so the payment step keeps
         // showing the products and the correct totals.
@@ -168,8 +173,12 @@ const Checkout = () => {
         };
         clearCart();
         setPendingOrder(snapshot);
+        setPendingMethod(paymentMethod === "upi" ? "upi" : "razorpay");
         try {
-          sessionStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(snapshot));
+          sessionStorage.setItem(
+            PENDING_ORDER_KEY,
+            JSON.stringify({ ...snapshot, method: paymentMethod === "upi" ? "upi" : "razorpay" })
+          );
         } catch {
           // Storage unavailable — in-memory snapshot still works this session.
         }
@@ -195,34 +204,17 @@ const Checkout = () => {
     }
   };
 
-  const handleUpiPaid = async (upiRef: string | null) => {
+  // Razorpay: called only after the server has verified the payment
+  // signature (see RazorpayPayment) — the order is already marked paid.
+  const handleRazorpayVerified = async () => {
     if (!pendingOrder) return;
-    setConfirmingPayment(true);
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .update({
-          payment_status: "paid",
-          status: "confirmed",
-          upi_ref: upiRef,
-          paid_at: new Date().toISOString(),
-        })
-        .eq("id", pendingOrder.id);
-      if (error) throw error;
-
-      toast.success("Payment successful!", {
-        description: `Thank you, ${formData.name}! Order ${pendingOrder.ref} is confirmed.`,
-      });
-      await goAfterOrder();
-    } catch (err) {
-      console.error("UPI confirmation error:", err);
-      toast.error("We couldn't confirm your payment. Please try again or contact the store.");
-    } finally {
-      setConfirmingPayment(false);
-    }
+    toast.success("Payment successful!", {
+      description: `Thank you, ${formData.name}! Order ${pendingOrder.ref} is confirmed.`,
+    });
+    await goAfterOrder();
   };
 
-  const handleUpiCancel = async () => {
+  const handlePaymentCancel = async () => {
     toast.info("Payment pending", {
       description: pendingOrder
         ? `Order ${pendingOrder.ref} is saved. You can pay anytime from My Account → Orders.`
@@ -320,28 +312,42 @@ const Checkout = () => {
             </div>
           </div>
 
-          {/* Payment step (UPI) OR shipping form */}
-          {pendingOrder && upiId ? (
+          {/* Payment step (online) OR shipping form */}
+          {pendingOrder && (pendingMethod === "razorpay" || upiId) ? (
             <div className="space-y-6 lg:order-1">
               <Card>
                 <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
-                  <CardTitle className="font-serif font-bold text-[#3A3A3A]">Pay with UPI</CardTitle>
+                  <CardTitle className="font-serif font-bold text-[#3A3A3A]">
+                    {pendingMethod === "razorpay" ? "Pay Online" : "Pay with UPI"}
+                  </CardTitle>
                   <CardDescription className="text-[#6B7280]">
-                    Tap below to open GPay / PhonePe / Paytm — {formatINR(pendingOrder.total)} is already
-                    filled in for order {pendingOrder.ref}.
+                    {pendingMethod === "razorpay"
+                      ? `Pay ${formatINR(pendingOrder.total)} by UPI, card or netbanking for order ${pendingOrder.ref}. Your order confirms automatically once payment is verified.`
+                      : `Tap below to open GPay / PhonePe / Paytm — ${formatINR(pendingOrder.total)} is already filled in for order ${pendingOrder.ref}.`}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
-                  <UpiPaymentGateway
-                    payeeUpiId={upiId}
-                    payeeName={payeeName}
-                    amount={pendingOrder.total}
-                    orderId={pendingOrder.id}
-                    orderRef={pendingOrder.ref}
-                    onPaid={handleUpiPaid}
-                    onCancel={handleUpiCancel}
-                    confirming={confirmingPayment}
-                  />
+                  {pendingMethod === "razorpay" ? (
+                    <RazorpayPayment
+                      orderId={pendingOrder.id}
+                      orderRef={pendingOrder.ref}
+                      amount={pendingOrder.total}
+                      customerName={formData.name}
+                      customerEmail={formData.email}
+                      customerPhone={formData.phone}
+                      onVerified={handleRazorpayVerified}
+                      onCancel={handlePaymentCancel}
+                    />
+                  ) : (
+                    <UpiPaymentGateway
+                      payeeUpiId={upiId as string}
+                      payeeName={payeeName}
+                      amount={pendingOrder.total}
+                      orderId={pendingOrder.id}
+                      orderRef={pendingOrder.ref}
+                      onCancel={handlePaymentCancel}
+                    />
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -488,6 +494,29 @@ const Checkout = () => {
 
                   <button
                     type="button"
+                    onClick={() => setPaymentMethod("razorpay")}
+                    className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
+                      paymentMethod === "razorpay"
+                        ? "border-[#2D5A4A] bg-[#2D5A4A]/5"
+                        : "border-[#E8DCC4]/70 bg-white hover:border-[#2D5A4A]/50"
+                    }`}
+                  >
+                    <span className="w-11 h-11 rounded-full bg-[#E8DCC4]/40 flex items-center justify-center shrink-0">
+                      <ShieldCheck size={22} strokeWidth={2} className="text-[#2D5A4A]" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-semibold text-[#3A3A3A]">Pay Online (UPI / Card)</span>
+                      <span className="block text-sm text-[#6B7280]">
+                        Pay {formatINR(grandTotal)} now — order confirms automatically once payment is verified
+                      </span>
+                    </span>
+                    <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "razorpay" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
+                      {paymentMethod === "razorpay" && <span className="w-2.5 h-2.5 rounded-full bg-[#2D5A4A]" />}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setPaymentMethod("upi")}
                     className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
                       paymentMethod === "upi"
@@ -499,9 +528,9 @@ const Checkout = () => {
                       <Smartphone size={22} strokeWidth={2} className="text-[#2D5A4A]" />
                     </span>
                     <span className="flex-1 min-w-0">
-                      <span className="block font-semibold text-[#3A3A3A]">UPI Payment</span>
+                      <span className="block font-semibold text-[#3A3A3A]">UPI Payment (Direct)</span>
                       <span className="block text-sm text-[#6B7280]">
-                        Pay {formatINR(grandTotal)} now — GPay / PhonePe / Paytm opens with the amount filled in
+                        Pay {formatINR(grandTotal)} to the store's UPI ID — GPay / PhonePe / Paytm opens with the amount filled in
                       </span>
                     </span>
                     <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "upi" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
@@ -528,7 +557,9 @@ const Checkout = () => {
                           <p className="text-xs text-[#6B7280]">
                             After placing your order, your UPI app (GPay / PhonePe / Paytm) will open
                             with {formatINR(grandTotal)} already filled in — just enter your UPI PIN
-                            to pay. On a computer you'll get a QR code to scan with your phone.
+                            to pay. On a computer you'll get a QR code to scan with your phone. The
+                            store verifies your payment and confirms the order — you don't need to
+                            tell us anything.
                           </p>
                         </>
                       )}
@@ -544,12 +575,12 @@ const Checkout = () => {
                 className="hidden lg:flex w-full min-h-[52px] py-4 text-lg font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 transition-colors"
               >
                 {submitting
-                  ? paymentMethod === "upi"
-                    ? "Creating your order..."
-                    : "Placing Order..."
-                  : paymentMethod === "upi"
-                    ? `Continue to Pay · ${formatINR(grandTotal)}`
-                    : `Place Order · ₹${grandTotal.toFixed(0)}`}
+                  ? paymentMethod === "cash"
+                    ? "Placing Order..."
+                    : "Creating your order..."
+                  : paymentMethod === "cash"
+                    ? `Place Order · ₹${grandTotal.toFixed(0)}`
+                    : `Continue to Pay · ${formatINR(grandTotal)}`}
               </Button>
             </form>
           )}
@@ -574,9 +605,9 @@ const Checkout = () => {
             >
               {submitting
                 ? "Please wait..."
-                : paymentMethod === "upi"
-                  ? "Continue to Pay"
-                  : "Place Order"}
+                : paymentMethod === "cash"
+                  ? "Place Order"
+                  : "Continue to Pay"}
             </Button>
           </div>
         </div>

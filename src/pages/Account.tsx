@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import UpiPaymentGateway from "@/components/UpiPaymentGateway";
+import RazorpayPayment from "@/components/RazorpayPayment";
 import ProductImage from "@/components/ProductImage";
 import { formatINR, shortOrderRef } from "@/lib/upi";
 
@@ -43,9 +44,9 @@ const Account = () => {
   const [payingOrder, setPayingOrder] = useState<Order | null>(null);
   const [payingOrderItems, setPayingOrderItems] = useState<OrderItem[]>([]);
   const [loadingPayingItems, setLoadingPayingItems] = useState(false);
+  const [payingMethod, setPayingMethod] = useState<"razorpay" | "upi">("razorpay");
   const [storeUpiId, setStoreUpiId] = useState<string | null>(null);
   const [storePayeeName, setStorePayeeName] = useState<string>("Prestige Tissues by Laxmi Eco Ware");
-  const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   useEffect(() => {
     const loadAccount = async () => {
@@ -99,10 +100,7 @@ const Account = () => {
     order.payment_method === "upi" && order.payment_status !== "paid" && order.status !== "cancelled";
 
   const handlePayNow = async (order: Order) => {
-    if (!storeUpiId) {
-      toast.error("UPI payments are being set up. Please contact the store to pay.");
-      return;
-    }
+    setPayingMethod("razorpay");
     setPayingOrder(order);
     setPayingOrderItems([]);
     setLoadingPayingItems(true);
@@ -118,36 +116,19 @@ const Account = () => {
     setLoadingPayingItems(false);
   };
 
-  const handleUpiPaid = async (upiRef: string | null) => {
+  // Razorpay: called only after the server verified the payment signature —
+  // the order row is already marked paid/confirmed by the server function.
+  const handleRazorpayVerified = () => {
     if (!payingOrder) return;
-    setConfirmingPayment(true);
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .update({
-          payment_status: "paid",
-          status: "confirmed",
-          upi_ref: upiRef,
-          paid_at: new Date().toISOString(),
-        })
-        .eq("id", payingOrder.id);
-      if (error) throw error;
-
-      setOrders((list) =>
-        list.map((o) =>
-          o.id === payingOrder.id ? { ...o, payment_status: "paid", status: "confirmed" } : o
-        )
-      );
-      toast.success("Payment successful!", {
-        description: `Order ${shortOrderRef(payingOrder.id)} is confirmed. Thank you!`,
-      });
-      setPayingOrder(null);
-    } catch (err) {
-      console.error("UPI confirmation error:", err);
-      toast.error("We couldn't confirm your payment. Please try again.");
-    } finally {
-      setConfirmingPayment(false);
-    }
+    setOrders((list) =>
+      list.map((o) =>
+        o.id === payingOrder.id ? { ...o, payment_status: "paid", status: "confirmed" } : o
+      )
+    );
+    toast.success("Payment successful!", {
+      description: `Order ${shortOrderRef(payingOrder.id)} is confirmed. Thank you!`,
+    });
+    setPayingOrder(null);
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -219,8 +200,8 @@ const Account = () => {
           </Button>
         </div>
 
-        {/* UPI payment panel — shown when the customer taps "Pay Now" */}
-        {payingOrder && storeUpiId && (
+        {/* Payment panel — shown when the customer taps "Pay Now" */}
+        {payingOrder && (
           <Card className="mb-6 border-[#2D5A4A]/40">
             <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3 flex flex-row items-start justify-between gap-3 space-y-0">
               <div>
@@ -228,7 +209,7 @@ const Account = () => {
                   Pay {formatINR(Number(payingOrder.total))} for order {shortOrderRef(payingOrder.id)}
                 </CardTitle>
                 <CardDescription className="text-[#6B7280]">
-                  Your UPI app will open with the amount already filled in.
+                  Pay online — your order confirms automatically once the payment is verified.
                 </CardDescription>
               </div>
               <Button
@@ -302,16 +283,59 @@ const Account = () => {
                 </div>
               </div>
 
-              <UpiPaymentGateway
-                payeeUpiId={storeUpiId}
-                payeeName={storePayeeName}
-                amount={Number(payingOrder.total)}
-                orderId={payingOrder.id}
-                orderRef={shortOrderRef(payingOrder.id)}
-                onPaid={handleUpiPaid}
-                onCancel={() => setPayingOrder(null)}
-                confirming={confirmingPayment}
-              />
+              {/* Choose how to pay: Razorpay (auto-verified) or direct UPI (owner-verified) */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPayingMethod("razorpay")}
+                  aria-pressed={payingMethod === "razorpay"}
+                  className={`min-h-[48px] rounded-xl border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                    payingMethod === "razorpay"
+                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5 text-[#2D5A4A]"
+                      : "border-[#E8DCC4]/70 bg-white text-[#3A3A3A] hover:border-[#2D5A4A]/50"
+                  }`}
+                >
+                  Pay Online (UPI / Card)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPayingMethod("upi")}
+                  aria-pressed={payingMethod === "upi"}
+                  className={`min-h-[48px] rounded-xl border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                    payingMethod === "upi"
+                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5 text-[#2D5A4A]"
+                      : "border-[#E8DCC4]/70 bg-white text-[#3A3A3A] hover:border-[#2D5A4A]/50"
+                  }`}
+                >
+                  UPI (Direct)
+                </button>
+              </div>
+
+              {payingMethod === "razorpay" ? (
+                <RazorpayPayment
+                  orderId={payingOrder.id}
+                  orderRef={shortOrderRef(payingOrder.id)}
+                  amount={Number(payingOrder.total)}
+                  customerName={`${user.first_name || ""} ${user.last_name || ""}`.trim() || undefined}
+                  customerEmail={user.email}
+                  customerPhone={profile?.phone || undefined}
+                  onVerified={handleRazorpayVerified}
+                  onCancel={() => setPayingOrder(null)}
+                />
+              ) : storeUpiId ? (
+                <UpiPaymentGateway
+                  payeeUpiId={storeUpiId}
+                  payeeName={storePayeeName}
+                  amount={Number(payingOrder.total)}
+                  orderId={payingOrder.id}
+                  orderRef={shortOrderRef(payingOrder.id)}
+                  onCancel={() => setPayingOrder(null)}
+                />
+              ) : (
+                <p className="text-sm text-[#6B7280] bg-[#FAF9F5] border border-[#E8DCC4]/60 rounded-xl px-4 py-3">
+                  Direct UPI is being set up by the store. Please use Pay Online above.
+                </p>
+              )}
             </CardContent>
           </Card>
         )}
