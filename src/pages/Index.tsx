@@ -85,44 +85,6 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Features */}
-      <section className="py-10 sm:py-14 lg:py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
-            {[
-              {
-                icon: <Leaf size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
-                title: "Eco-Friendly",
-                desc: "Sustainable materials for a greener planet.",
-              },
-              {
-                icon: <CheckCircle size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
-                title: "Premium Quality",
-                desc: "Soft, strong tissues for everyday comfort.",
-              },
-              {
-                icon: <Sparkles size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
-                title: "Elegant Design",
-                desc: "Beautiful packaging that complements your home.",
-              },
-              {
-                icon: <Truck size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
-                title: "Delivery Charges",
-                desc: `₹${DELIVERY_CHARGE} delivery on orders below ₹${FREE_DELIVERY_THRESHOLD}. FREE delivery on all orders of ₹${FREE_DELIVERY_THRESHOLD} and above.`,
-              },
-            ].map((feature) => (
-              <div key={feature.title} className="p-5 sm:p-6 rounded-2xl bg-[#FAF9F5] border border-[#E8DCC4]/50">
-                <div className="w-12 h-12 rounded-xl bg-[#E8DCC4]/30 flex items-center justify-center mb-4">
-                  {feature.icon}
-                </div>
-                <h3 className="font-serif font-semibold text-[#3A3A3A] mb-2">{feature.title}</h3>
-                <p className="text-sm text-[#6B7280] leading-relaxed">{feature.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Products grouped by price-list category */}
       <section className="py-12 sm:py-16 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -170,6 +132,44 @@ const Index = () => {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="py-10 sm:py-14 lg:py-16 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
+            {[
+              {
+                icon: <Leaf size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
+                title: "Eco-Friendly",
+                desc: "Sustainable materials for a greener planet.",
+              },
+              {
+                icon: <CheckCircle size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
+                title: "Premium Quality",
+                desc: "Soft, strong tissues for everyday comfort.",
+              },
+              {
+                icon: <Sparkles size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
+                title: "Elegant Design",
+                desc: "Beautiful packaging that complements your home.",
+              },
+              {
+                icon: <Truck size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
+                title: "Delivery Charges",
+                desc: `₹${DELIVERY_CHARGE} delivery on orders below ₹${FREE_DELIVERY_THRESHOLD}. FREE delivery on all orders of ₹${FREE_DELIVERY_THRESHOLD} and above.`,
+              },
+            ].map((feature) => (
+              <div key={feature.title} className="p-5 sm:p-6 rounded-2xl bg-[#FAF9F5] border border-[#E8DCC4]/50">
+                <div className="w-12 h-12 rounded-xl bg-[#E8DCC4]/30 flex items-center justify-center mb-4">
+                  {feature.icon}
+                </div>
+                <h3 className="font-serif font-semibold text-[#3A3A3A] mb-2">{feature.title}</h3>
+                <p className="text-sm text-[#6B7280] leading-relaxed">{feature.desc}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
       {/* Footer is rendered globally in App.tsx (includes the Owner Dashboard link at the end of the page) */}
