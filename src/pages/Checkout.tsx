@@ -210,7 +210,8 @@ const Checkout = () => {
                       <img
                         src={item.image_url}
                         alt={item.name}
-                        className="h-full w-full object-cover"
+                        className="w-full object-cover object-top"
+                        style={{ height: "62%" }}
                       />
                     </div>
                     <div className="flex-1">

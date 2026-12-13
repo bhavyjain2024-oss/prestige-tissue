@@ -27,6 +27,9 @@ const ProductDetail = () => {
 
   useEffect(() => {
     const fetchProduct = async () => {
+      setLoading(true);
+      setProduct(null);
+      setQuantity(1);
       try {
         const { data, error } = await supabase
           .from("products")
@@ -77,10 +80,12 @@ const ProductDetail = () => {
         </Button>
         <div className="mt-8 grid lg:grid-cols-2 gap-12">
           <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-[#F7F3EA] border border-[#E8DCC4]/50">
+            {/* Main product photo only — bottom description panel of the poster is cropped out */}
             <img
               src={product.image_url}
               alt={product.name}
-              className="h-full w-full object-cover"
+              className="w-full object-cover object-top"
+              style={{ height: "62%" }}
             />
             <span className="absolute top-4 left-4 px-3 py-1 rounded-full text-[11px] font-medium bg-white/90 backdrop-blur text-[#3A3A3A] border border-[#E8DCC4]/50 uppercase tracking-tighter">
               {product.category}
@@ -161,6 +166,14 @@ const ProductDetail = () => {
                 <span>Customer support</span>
               </div>
             </div>
+
+            <Button
+              variant="outline"
+              className="w-full py-3 border-[#E8DCC4] text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
+              onClick={() => navigate("/products")}
+            >
+              Continue Shopping
+            </Button>
           </div>
         </div>
       </div>
