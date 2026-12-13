@@ -48,14 +48,12 @@ const Login = () => {
     <div className="min-h-screen bg-[#FAF9F5] flex items-center justify-center px-4">
       <Card className="w-full max-w-md shadow-2xl border-[#E8DCC4]/50">
         <CardHeader className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-[#E8DCC4] flex items-center justify-center border border-[#D4C5A8]">
-              <span className="text-[#3A3A3A] font-serif font-bold text-xl">P</span>
-            </div>
-            <div className="text-left">
-              <h1 className="text-2xl font-serif font-bold text-[#3A3A3A]">Prestige Tissues</h1>
-              <p className="text-xs text-[#6B7280] uppercase tracking-widest">by Laxmi Eco Ware</p>
-            </div>
+          <div className="flex items-center justify-center mb-6">
+            <img
+              src="/prestige-logo.jpeg"
+              alt="Prestige Tissues by Laxmi Eco Ware"
+              className="h-16 w-auto object-contain rounded-lg"
+            />
           </div>
           <CardTitle className="text-2xl font-serif font-bold text-[#3A3A3A]">
             {mode === "login" ? "Welcome Back" : "Create Account"}
