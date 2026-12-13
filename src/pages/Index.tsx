@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Sparkles, Leaf, CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductCard from "@/components/ProductCard";
+import { groupProductsByCategory } from "@/lib/categories";
 
 type Product = {
   id: string;
@@ -37,6 +38,8 @@ const Index = () => {
 
     fetchProducts();
   }, []);
+
+  const groups = groupProductsByCategory(products);
 
   return (
     <div className="min-h-screen bg-[#FAF9F5]">
@@ -93,35 +96,52 @@ const Index = () => {
         </div>
       </section>
 
-      {/* All Products */}
+      {/* Products grouped by price-list category */}
       <section className="py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mb-10">
-            <h2 className="text-3xl font-serif font-bold text-[#3A3A3A] mb-2">All Products</h2>
+          <div className="mb-12 text-center">
+            <h2 className="text-3xl font-serif font-bold text-[#3A3A3A] mb-2">Our Products</h2>
             <p className="text-[#6B7280]">
               {loading
                 ? "Loading our tissue collections..."
-                : `Showing all ${products.length} products by Prestige Tissues by Laxmi Eco Ware`}
+                : `All ${products.length} products by Prestige Tissues by Laxmi Eco Ware, grouped as per our price list`}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {loading ? (
-              <div className="col-span-full flex flex-col items-center justify-center py-20">
-                <div className="animate-pulse h-8 w-32 rounded bg-[#E8DCC4]/30 mb-4" />
-                <p className="text-[#6B7280]">Loading products...</p>
-              </div>
-            ) : products.length === 0 ? (
-              <div className="col-span-full flex flex-col items-center justify-center py-20 text-center">
-                <h3 className="text-xl font-serif font-semibold text-[#3A3A3A] mb-2">No products found</h3>
-                <p className="text-[#6B7280]">Please check back soon.</p>
-              </div>
-            ) : (
-              products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))
-            )}
-          </div>
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-20">
+              <div className="animate-pulse h-8 w-32 rounded bg-[#E8DCC4]/30 mb-4" />
+              <p className="text-[#6B7280]">Loading products...</p>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <h3 className="text-xl font-serif font-semibold text-[#3A3A3A] mb-2">No products found</h3>
+              <p className="text-[#6B7280]">Please check back soon.</p>
+            </div>
+          ) : (
+            <div className="space-y-20">
+              {groups.map((group) => (
+                <div key={group.category} id={group.category}>
+                  <div className="flex flex-wrap items-end justify-between gap-3 mb-8 border-b-2 border-[#E8DCC4]/60 pb-4">
+                    <div>
+                      <h3 className="text-2xl font-serif font-bold text-[#3A3A3A]">{group.label}</h3>
+                      {group.description && (
+                        <p className="text-sm text-[#6B7280] mt-1">{group.description}</p>
+                      )}
+                    </div>
+                    <span className="text-xs font-medium uppercase tracking-wider text-[#2D5A4A] bg-[#E8DCC4]/40 px-3 py-1 rounded-full">
+                      {group.products.length} {group.products.length === 1 ? "product" : "products"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {group.products.map((product) => (
+                      <ProductCard key={product.id} product={product} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

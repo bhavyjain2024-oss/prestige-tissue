@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Minus, ShoppingCart, Mail, Phone, Truck } from "lucide-react";
 import ProductImage from "@/components/ProductImage";
+import { getCategoryLabel } from "@/lib/categories";
 import { toast } from "sonner";
 
 type Product = {
@@ -88,7 +89,7 @@ const ProductDetail = () => {
               className="w-full rounded-2xl border border-[#E8DCC4]/50"
             />
             <span className="absolute top-4 left-4 px-3 py-1 rounded-full text-[11px] font-medium bg-white/90 backdrop-blur text-[#3A3A3A] border border-[#E8DCC4]/50 uppercase tracking-tighter">
-              {product.category}
+              {getCategoryLabel(product.category)}
             </span>
           </div>
 

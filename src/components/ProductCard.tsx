@@ -5,6 +5,7 @@ import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardFooter, CardHeader } from "@/components/ui/card";
 import ProductImage from "@/components/ProductImage";
+import { getCategoryLabel } from "@/lib/categories";
 import { toast } from "sonner";
 
 interface Product {
@@ -56,7 +57,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         />
       </Link>
       <span className="pointer-events-none absolute top-3 left-3 z-10 inline-block max-w-[65%] truncate px-2 py-1 rounded-full text-[10px] font-medium bg-white/90 backdrop-blur text-[#3A3A3A] border border-[#E8DCC4]/50 uppercase tracking-tighter">
-        {product.category}
+        {getCategoryLabel(product.category)}
       </span>
       <div className="absolute top-3 right-3 z-20">
         <Button
