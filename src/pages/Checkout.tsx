@@ -9,6 +9,8 @@ import { ChevronLeft, ShieldCheck, Truck, CheckCircle2, Banknote, Smartphone, Al
 import { supabase } from "@/integrations/supabase/client";
 import ProductImage from "@/components/ProductImage";
 import UpiPaymentGateway from "@/components/UpiPaymentGateway";
+import DeliveryNotice from "@/components/DeliveryNotice";
+import { getDeliveryCharge, DELIVERY_CHARGE, FREE_DELIVERY_THRESHOLD } from "@/lib/delivery";
 import { formatINR, shortOrderRef } from "@/lib/upi";
 import { toast } from "sonner";
 
@@ -43,7 +45,7 @@ const Checkout = () => {
       });
   }, []);
 
-  const shippingTotal = total >= 499 ? 0 : 49;
+  const shippingTotal = getDeliveryCharge(total);
   const grandTotal = total + shippingTotal;
 
   // Empty cart → back to cart (unless we're mid-payment for a created order)
@@ -231,9 +233,16 @@ const Checkout = () => {
                   <span>₹{total.toFixed(0)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-[#6B7280]">
-                  <span>Shipping</span>
-                  <span>{shippingTotal === 0 ? "Free" : `₹${shippingTotal.toFixed(0)}`}</span>
+                  <span>Delivery Charge</span>
+                  <span>
+                    {shippingTotal === 0 ? (
+                      <span className="text-[#2D5A4A] font-semibold">FREE</span>
+                    ) : (
+                      `₹${shippingTotal.toFixed(0)}`
+                    )}
+                  </span>
                 </div>
+                <DeliveryNotice subtotal={total} />
                 <div className="h-px bg-[#E8DCC4]/30 my-2" />
                 <div className="flex justify-between text-lg font-serif font-bold text-[#3A3A3A]">
                   <span>Total</span>
@@ -397,6 +406,18 @@ const Checkout = () => {
                   <CardDescription className="text-[#6B7280]">Choose how you would like to pay</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 px-4 sm:px-6 pb-4 sm:pb-6">
+                  <p className="text-sm text-[#6B7280] bg-[#FAF9F5] border border-[#E8DCC4]/60 rounded-xl px-3.5 py-2.5">
+                    Your total of <strong className="text-[#3A3A3A]">{formatINR(grandTotal)}</strong> includes{" "}
+                    {shippingTotal === 0 ? (
+                      <>
+                        <strong className="text-[#2D5A4A]">FREE delivery</strong> (orders ₹{FREE_DELIVERY_THRESHOLD}+).
+                      </>
+                    ) : (
+                      <>
+                        a <strong className="text-[#3A3A3A]">₹{DELIVERY_CHARGE} delivery charge</strong> (free on orders ₹{FREE_DELIVERY_THRESHOLD}+).
+                      </>
+                    )}
+                  </p>
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("cash")}

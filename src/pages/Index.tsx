@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, Leaf, CheckCircle, ArrowRight } from "lucide-react";
+import { Sparkles, Leaf, CheckCircle, ArrowRight, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductCard from "@/components/ProductCard";
 import { Button } from "@/components/ui/button";
 import { groupProductsByCategory } from "@/lib/categories";
+import { DELIVERY_CHARGE, FREE_DELIVERY_THRESHOLD } from "@/lib/delivery";
 
 type Product = {
   id: string;
@@ -81,13 +82,17 @@ const Index = () => {
               <Link to="/products">Browse All Products</Link>
             </Button>
           </div>
+          <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 px-4 py-2 text-xs sm:text-sm font-medium text-white">
+            <Truck size={16} strokeWidth={2} className="shrink-0" />
+            Delivery ₹{DELIVERY_CHARGE} below ₹{FREE_DELIVERY_THRESHOLD} · FREE delivery on orders ₹{FREE_DELIVERY_THRESHOLD}+
+          </p>
         </div>
       </section>
 
       {/* Features */}
       <section className="py-10 sm:py-14 lg:py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
             {[
               {
                 icon: <Leaf size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
@@ -103,6 +108,11 @@ const Index = () => {
                 icon: <Sparkles size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
                 title: "Elegant Design",
                 desc: "Beautiful packaging that complements your home.",
+              },
+              {
+                icon: <Truck size={24} strokeWidth={2} className="text-[#2D5A4A]" />,
+                title: "Delivery Charges",
+                desc: `₹${DELIVERY_CHARGE} delivery on orders below ₹${FREE_DELIVERY_THRESHOLD}. FREE delivery on all orders of ₹${FREE_DELIVERY_THRESHOLD} and above.`,
               },
             ].map((feature) => (
               <div key={feature.title} className="p-5 sm:p-6 rounded-2xl bg-[#FAF9F5] border border-[#E8DCC4]/50">

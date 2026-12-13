@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trash2, ChevronLeft, CreditCard, ShieldCheck, Truck, Minus, Plus } from "lucide-react";
 import ProductImage from "@/components/ProductImage";
+import DeliveryNotice from "@/components/DeliveryNotice";
+import { getDeliveryCharge } from "@/lib/delivery";
 import { toast } from "sonner";
 
 const Cart = () => {
@@ -25,7 +27,7 @@ const Cart = () => {
     );
   }
 
-  const shipping = total >= 499 ? 0 : 49;
+  const shipping = getDeliveryCharge(total);
 
   return (
     <div className="min-h-screen bg-[#FAF9F5]">
@@ -132,16 +134,16 @@ const Cart = () => {
                   <span className="font-medium text-[#3A3A3A]">₹{total.toFixed(0)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-[#6B7280]">Shipping</span>
+                  <span className="text-[#6B7280]">Delivery Charge</span>
                   <span className="font-medium text-[#3A3A3A]">
-                    {shipping === 0 ? "Free" : `₹${shipping}`}
+                    {shipping === 0 ? (
+                      <span className="text-[#2D5A4A] font-semibold">FREE</span>
+                    ) : (
+                      `₹${shipping}`
+                    )}
                   </span>
                 </div>
-                {shipping > 0 && (
-                  <p className="text-xs text-[#2D5A4A] bg-[#E8DCC4]/30 rounded-lg px-3 py-2">
-                    Add ₹{(499 - total).toFixed(0)} more for free shipping
-                  </p>
-                )}
+                <DeliveryNotice subtotal={total} />
                 <div className="h-px bg-[#E8DCC4]/30 my-2" />
                 <div className="flex justify-between text-lg font-serif font-bold text-[#3A3A3A]">
                   <span>Total</span>

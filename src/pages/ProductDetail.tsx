@@ -8,6 +8,7 @@ import { Plus, Minus, ShoppingCart, Phone, Truck, ChevronLeft } from "lucide-rea
 import ProductImage from "@/components/ProductImage";
 import PriceDisplay from "@/components/PriceDisplay";
 import { getCategoryLabel } from "@/lib/categories";
+import { DELIVERY_CHARGE, FREE_DELIVERY_THRESHOLD } from "@/lib/delivery";
 import { toast } from "sonner";
 
 type Product = {
@@ -176,15 +177,18 @@ const ProductDetail = () => {
               Add to Cart
             </Button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm text-[#6B7280]">
-              <div className="flex items-center gap-2">
-                <Truck size={16} strokeWidth={2} className="shrink-0" />
-                <span>Free shipping on orders over ₹499</span>
-              </div>
-              <div className="flex items-center gap-2">
+            <div className="rounded-2xl border border-[#2D5A4A]/25 bg-[#2D5A4A]/5 px-4 py-3.5 space-y-2 text-sm">
+              <p className="flex items-start gap-2 font-medium text-[#2D5A4A]">
+                <Truck size={18} strokeWidth={2} className="shrink-0 mt-0.5" />
+                <span>
+                  Delivery charge ₹{DELIVERY_CHARGE} on orders below ₹{FREE_DELIVERY_THRESHOLD} ·{" "}
+                  <strong>FREE delivery</strong> on orders ₹{FREE_DELIVERY_THRESHOLD} and above.
+                </span>
+              </p>
+              <p className="flex items-center gap-2 text-[#6B7280] pl-7">
                 <Phone size={16} strokeWidth={2} className="shrink-0" />
                 <span>Customer support</span>
-              </div>
+              </p>
             </div>
 
             <Button
