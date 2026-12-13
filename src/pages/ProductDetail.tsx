@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Minus, ShoppingCart, Mail, Phone, Truck } from "lucide-react";
 import ProductImage from "@/components/ProductImage";
+import PriceDisplay from "@/components/PriceDisplay";
 import { getCategoryLabel } from "@/lib/categories";
 import { toast } from "sonner";
 
@@ -14,6 +15,7 @@ type Product = {
   name: string;
   description: string;
   price: number;
+  mrp?: number | null;
   image_url: string;
   category: string;
   stock_quantity: number;
@@ -103,8 +105,8 @@ const ProductDetail = () => {
                   {product.description}
                 </CardDescription>
               </CardHeader>
-              <div className="flex items-center gap-4">
-                <span className="text-3xl font-serif font-bold text-[#3A3A3A]">₹{product.price.toFixed(0)}</span>
+              <div className="flex flex-wrap items-start gap-4">
+                <PriceDisplay price={product.price} mrp={product.mrp} variant="detail" />
                 <span className="text-sm text-[#6B7280] bg-[#E8DCC4]/30 text-[#2D5A4A] px-3 py-1 rounded-full">
                   In Stock ({product.stock_quantity})
                 </span>

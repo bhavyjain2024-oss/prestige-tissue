@@ -5,6 +5,7 @@ import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardFooter, CardHeader } from "@/components/ui/card";
 import ProductImage from "@/components/ProductImage";
+import PriceDisplay from "@/components/PriceDisplay";
 import { getCategoryLabel } from "@/lib/categories";
 import { toast } from "sonner";
 
@@ -13,6 +14,7 @@ interface Product {
   name: string;
   description: string;
   price: number;
+  mrp?: number | null;
   image_url: string;
   category: string;
   stock_quantity: number;
@@ -84,10 +86,8 @@ export default function ProductCard({ product }: ProductCardProps) {
         </CardHeader>
       </Link>
       <CardFooter className="mt-auto p-4 pt-2">
-        <div className="flex items-center justify-between w-full">
-          <span className="font-serif font-bold text-[#3A3A3A] text-lg">
-            ₹{product.price.toFixed(0)}
-          </span>
+        <div className="flex items-end justify-between w-full gap-2">
+          <PriceDisplay price={product.price} mrp={product.mrp} variant="card" />
           <Button
             size="sm"
             className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white px-3 py-2"

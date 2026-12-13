@@ -9,6 +9,7 @@ type Product = {
   name: string;
   description: string;
   price: number;
+  mrp?: number | null;
   image_url: string;
   category: string;
   stock_quantity: number;
