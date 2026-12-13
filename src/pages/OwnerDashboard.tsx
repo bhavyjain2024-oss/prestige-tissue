@@ -58,8 +58,6 @@ type Order = {
   payment_method?: string | null;
   upi_ref?: string | null;
   paid_at?: string | null;
-  razorpay_order_id?: string | null;
-  razorpay_payment_id?: string | null;
   payment_verified_at?: string | null;
   payment_verified_by?: string | null;
   payment_claim_ref?: string | null;
@@ -224,8 +222,7 @@ const OwnerDashboard = () => {
     });
   }, [orders, orderSearch, orderStatusFilter]);
 
-  // Direct-UPI orders awaiting the owner's manual verification. Razorpay
-  // orders never appear here — they are verified automatically by signature.
+  // Direct-UPI orders awaiting the owner's manual verification.
   const pendingVerifications = useMemo(
     () =>
       orders.filter(
@@ -700,28 +697,18 @@ const OwnerDashboard = () => {
                                     <p className="text-[#3A3A3A] font-semibold">Total: {formatMoney(Number(order.total))}</p>
                                     <p className="text-xs text-[#6B7280] capitalize">
                                       Payment:{" "}
-                                      {order.payment_method === "razorpay"
-                                        ? "Online (Razorpay)"
-                                        : order.payment_method === "upi"
-                                          ? "UPI (Direct)"
-                                          : "Cash on Delivery"}{" "}
+                                      {order.payment_method === "upi"
+                                        ? "UPI (Direct)"
+                                        : "Cash on Delivery"}{" "}
                                       · {order.payment_status}
                                     </p>
-                                    {order.payment_method === "razorpay" && order.razorpay_payment_id && (
-                                      <p className="text-xs text-[#6B7280]">
-                                        Razorpay Payment ID:{" "}
-                                        <span className="font-medium text-[#3A3A3A]">{order.razorpay_payment_id}</span>
-                                      </p>
-                                    )}
                                     {order.payment_verified_by && (
                                       <p className="text-xs text-[#6B7280]">
                                         Verified:{" "}
                                         <span className="font-medium text-[#3A3A3A]">
                                           {order.payment_verified_by === "owner"
                                             ? "By you (owner)"
-                                            : order.payment_verified_by === "razorpay-webhook"
-                                              ? "Automatically (Razorpay webhook)"
-                                              : "Automatically (Razorpay)"}
+                                            : order.payment_verified_by}
                                         </span>
                                         {order.payment_verified_at && ` · ${formatDate(order.payment_verified_at)}`}
                                       </p>
@@ -1033,9 +1020,8 @@ const OwnerDashboard = () => {
                       Verify Direct-UPI Payments
                     </CardTitle>
                     <CardDescription className="text-[#6B7280]">
-                      Customers can no longer mark their own payment as done. For direct-UPI
+                      Customers cannot mark their own payment as done. For direct-UPI
                       orders below, check your bank / UPI app for the exact amount, then approve.
-                      Razorpay (Pay Online) orders are verified automatically and never appear here.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -1170,8 +1156,7 @@ const OwnerDashboard = () => {
                     </CardHeader>
                     <CardContent className="space-y-3 text-sm text-[#6B7280]">
                       <p><span className="font-semibold text-[#3A3A3A]">Cash on Delivery:</span> Customer pays in cash when the order is delivered. The order shows as payment pending until you collect it.</p>
-                      <p><span className="font-semibold text-[#3A3A3A]">Pay Online (Razorpay) — recommended:</span> Customer pays by UPI, card or netbanking in Razorpay's secure checkout. The system verifies the payment signature on the server and confirms the order automatically — the customer cannot fake it, and there is no "I have paid" button. A Razorpay webhook provides a second automatic confirmation.</p>
-                      <p><span className="font-semibold text-[#3A3A3A]">UPI (Direct):</span> Customer's UPI app opens with your UPI ID and the exact bill amount pre-filled. The order stays <span className="font-semibold text-[#3A3A3A]">pending</span> until you check your bank/UPI app and approve it in the <span className="font-semibold text-[#3A3A3A]">Verify Payments</span> tab. Customers can no longer confirm their own payment.</p>
+                      <p><span className="font-semibold text-[#3A3A3A]">UPI (Direct):</span> Customer's UPI app opens with your UPI ID and the exact bill amount pre-filled. The order stays <span className="font-semibold text-[#3A3A3A]">pending</span> until you check your bank/UPI app and approve it in the <span className="font-semibold text-[#3A3A3A]">Verify Payments</span> tab. Customers cannot confirm their own payment.</p>
                       <p>If a customer closes the app mid-payment, they can finish paying anytime from My Account → Orders → Pay Now.</p>
                     </CardContent>
                   </Card>

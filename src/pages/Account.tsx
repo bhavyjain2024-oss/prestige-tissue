@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import UpiPaymentGateway from "@/components/UpiPaymentGateway";
-import RazorpayPayment from "@/components/RazorpayPayment";
 import ProductImage from "@/components/ProductImage";
 import { formatINR, shortOrderRef } from "@/lib/upi";
 
@@ -44,9 +43,9 @@ const Account = () => {
   const [payingOrder, setPayingOrder] = useState<Order | null>(null);
   const [payingOrderItems, setPayingOrderItems] = useState<OrderItem[]>([]);
   const [loadingPayingItems, setLoadingPayingItems] = useState(false);
-  const [payingMethod, setPayingMethod] = useState<"razorpay" | "upi">("razorpay");
   const [storeUpiId, setStoreUpiId] = useState<string | null>(null);
   const [storePayeeName, setStorePayeeName] = useState<string>("Prestige Tissues by Laxmi Eco Ware");
+  const [storeStaticQrUrl, setStoreStaticQrUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const loadAccount = async () => {
@@ -74,12 +73,13 @@ const Account = () => {
 
         const { data: settingsData } = await supabase
           .from("store_settings")
-          .select("upi_id, payee_name")
+          .select("upi_id, payee_name, upi_qr_url")
           .eq("id", 1)
           .single();
         if (settingsData) {
           setStoreUpiId(settingsData.upi_id || null);
           if (settingsData.payee_name) setStorePayeeName(settingsData.payee_name);
+          if (settingsData.upi_qr_url) setStoreStaticQrUrl(settingsData.upi_qr_url);
         }
       } catch (err) {
         console.error("Error loading account:", err);
@@ -100,7 +100,6 @@ const Account = () => {
     order.payment_method === "upi" && order.payment_status !== "paid" && order.status !== "cancelled";
 
   const handlePayNow = async (order: Order) => {
-    setPayingMethod("razorpay");
     setPayingOrder(order);
     setPayingOrderItems([]);
     setLoadingPayingItems(true);
@@ -114,21 +113,6 @@ const Account = () => {
       .order("created_at", { ascending: true });
     if (!error && data) setPayingOrderItems(data as OrderItem[]);
     setLoadingPayingItems(false);
-  };
-
-  // Razorpay: called only after the server verified the payment signature —
-  // the order row is already marked paid/confirmed by the server function.
-  const handleRazorpayVerified = () => {
-    if (!payingOrder) return;
-    setOrders((list) =>
-      list.map((o) =>
-        o.id === payingOrder.id ? { ...o, payment_status: "paid", status: "confirmed" } : o
-      )
-    );
-    toast.success("Payment successful!", {
-      description: `Order ${shortOrderRef(payingOrder.id)} is confirmed. Thank you!`,
-    });
-    setPayingOrder(null);
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -283,57 +267,19 @@ const Account = () => {
                 </div>
               </div>
 
-              {/* Choose how to pay: Razorpay (auto-verified) or direct UPI (owner-verified) */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPayingMethod("razorpay")}
-                  aria-pressed={payingMethod === "razorpay"}
-                  className={`min-h-[48px] rounded-xl border-2 px-3 py-2 text-sm font-medium transition-colors ${
-                    payingMethod === "razorpay"
-                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5 text-[#2D5A4A]"
-                      : "border-[#E8DCC4]/70 bg-white text-[#3A3A3A] hover:border-[#2D5A4A]/50"
-                  }`}
-                >
-                  Pay Online (UPI / Card)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPayingMethod("upi")}
-                  aria-pressed={payingMethod === "upi"}
-                  className={`min-h-[48px] rounded-xl border-2 px-3 py-2 text-sm font-medium transition-colors ${
-                    payingMethod === "upi"
-                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5 text-[#2D5A4A]"
-                      : "border-[#E8DCC4]/70 bg-white text-[#3A3A3A] hover:border-[#2D5A4A]/50"
-                  }`}
-                >
-                  UPI (Direct)
-                </button>
-              </div>
-
-              {payingMethod === "razorpay" ? (
-                <RazorpayPayment
-                  orderId={payingOrder.id}
-                  orderRef={shortOrderRef(payingOrder.id)}
-                  amount={Number(payingOrder.total)}
-                  customerName={`${user.first_name || ""} ${user.last_name || ""}`.trim() || undefined}
-                  customerEmail={user.email}
-                  customerPhone={profile?.phone || undefined}
-                  onVerified={handleRazorpayVerified}
-                  onCancel={() => setPayingOrder(null)}
-                />
-              ) : storeUpiId ? (
+              {storeUpiId ? (
                 <UpiPaymentGateway
                   payeeUpiId={storeUpiId}
                   payeeName={storePayeeName}
                   amount={Number(payingOrder.total)}
                   orderId={payingOrder.id}
                   orderRef={shortOrderRef(payingOrder.id)}
+                  staticQrUrl={storeStaticQrUrl}
                   onCancel={() => setPayingOrder(null)}
                 />
               ) : (
                 <p className="text-sm text-[#6B7280] bg-[#FAF9F5] border border-[#E8DCC4]/60 rounded-xl px-4 py-3">
-                  Direct UPI is being set up by the store. Please use Pay Online above.
+                  UPI payments are being set up by the store. Please check back shortly.
                 </p>
               )}
             </CardContent>

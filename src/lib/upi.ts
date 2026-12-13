@@ -7,6 +7,14 @@
  * Tapping it on a phone opens the customer's UPI app (GPay / PhonePe / Paytm /
  * BHIM ...) with the payee and the exact bill amount already filled in.
  * The same string, rendered as a QR code, works when scanned from another device.
+ *
+ * The link is built strictly to the NPCI spec because UPI apps differ in how
+ * forgiving they are:
+ * - spaces are percent-encoded (%20), not "+" — some apps decode "+" literally
+ *   and then reject the payee name;
+ * - the transaction reference (`tr`) is alphanumeric only (max 35 chars) —
+ *   PhonePe rejects refs containing hyphens or other symbols;
+ * - the payee VPA (`pa`) is sent as-is, matching NPCI's own examples.
  */
 
 export interface UpiPaymentParams {
@@ -24,14 +32,17 @@ export interface UpiPaymentParams {
 
 /** Build the canonical `upi://pay?...` deep link for a bill. */
 export function buildUpiLink({ payeeUpiId, payeeName, amount, note, txnRef }: UpiPaymentParams): string {
-  const params = new URLSearchParams();
-  params.set("pa", payeeUpiId.trim());
-  if (payeeName?.trim()) params.set("pn", payeeName.trim());
-  params.set("am", amount.toFixed(2));
-  params.set("cu", "INR");
-  if (note?.trim()) params.set("tn", note.trim().slice(0, 80));
-  if (txnRef?.trim()) params.set("tr", txnRef.trim().slice(0, 35));
-  return `upi://pay?${params.toString()}`;
+  const parts: string[] = [];
+  parts.push(`pa=${payeeUpiId.trim()}`);
+  const pn = payeeName?.trim();
+  if (pn) parts.push(`pn=${encodeURIComponent(pn.slice(0, 50))}`);
+  parts.push(`am=${amount.toFixed(2)}`);
+  parts.push("cu=INR");
+  const tn = note?.trim();
+  if (tn) parts.push(`tn=${encodeURIComponent(tn.slice(0, 80))}`);
+  const tr = txnRef?.replace(/[^A-Za-z0-9]/g, "").slice(0, 35);
+  if (tr) parts.push(`tr=${tr}`);
+  return `upi://pay?${parts.join("&")}`;
 }
 
 /**
