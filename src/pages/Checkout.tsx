@@ -1,11 +1,11 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CreditCard, Mail, Phone, Home, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
+import { ChevronLeft, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductImage from "@/components/ProductImage";
 import { toast } from "sonner";
@@ -88,135 +88,45 @@ const Checkout = () => {
     }
   };
 
+  const inputClass = "h-12 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]";
+
   return (
     <div className="min-h-screen bg-[#FAF9F5]">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-between mb-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6 sm:mb-8">
           <Button
             variant="ghost"
             size="sm"
-            className="text-[#6B7280] hover:text-[#3A3A3A] flex items-center gap-2"
+            className="text-[#6B7280] hover:text-[#3A3A3A] flex items-center gap-1 min-h-[44px] -ml-2 px-2"
             onClick={() => navigate("/cart")}
           >
-            ← Back to Cart
+            <ChevronLeft size={18} strokeWidth={2} />
+            Back to Cart
           </Button>
-          <h2 className="text-2xl font-serif font-bold text-[#3A3A3A]">Checkout</h2>
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#3A3A3A]">Checkout</h2>
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Phone: summary first, then the form · PC: form left, summary right */}
+        <div className="grid lg:grid-cols-2 gap-6 lg:gap-8 items-start">
+          {/* Order summary — shown first on phone/tablet */}
+          <div className="space-y-4 sm:space-y-6 lg:order-2 lg:sticky lg:top-24">
             <Card>
-              <CardHeader>
-                <CardTitle className="font-serif font-bold text-[#3A3A3A]">Shipping Information</CardTitle>
-                <CardDescription className="text-[#6B7280]">Enter your delivery details</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="font-medium text-[#3A3A3A]">First Name</Label>
-                    <Input
-                      placeholder="John"
-                      value={formData.firstName}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, firstName: e.target.value }))}
-                      required
-                      className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="font-medium text-[#3A3A3A]">Last Name</Label>
-                    <Input
-                      placeholder="Doe"
-                      value={formData.lastName}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, lastName: e.target.value }))}
-                      required
-                      className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label className="font-medium text-[#3A3A3A]">Email</Label>
-                  <Input
-                    type="email"
-                    placeholder="john@example.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                    required
-                    className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="font-medium text-[#3A3A3A]">Phone</Label>
-                  <Input
-                    placeholder="+1 (555) 000-0000"
-                    value={formData.phone}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
-                    className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="font-medium text-[#3A3A3A]">Address</Label>
-                  <Input
-                    placeholder="123 Main Street"
-                    value={formData.address}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
-                    required
-                    className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="font-medium text-[#3A3A3A]">City</Label>
-                    <Input
-                      placeholder="New York"
-                      value={formData.city}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, city: e.target.value }))}
-                      required
-                      className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="font-medium text-[#3A3A3A]">State</Label>
-                    <Input
-                      placeholder="NY"
-                      value={formData.state}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, state: e.target.value }))}
-                      required
-                      className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label className="font-medium text-[#3A3A3A]">ZIP Code</Label>
-                  <Input
-                    placeholder="10001"
-                    value={formData.zipCode}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, zipCode: e.target.value }))}
-                    required
-                    className="rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          </form>
-
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
+              <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
                 <CardTitle className="font-serif font-bold text-[#3A3A3A]">Order Summary</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 px-4 sm:px-6 pb-4 sm:pb-6">
                 {items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-4 pb-4 border-b border-[#E8DCC4]/30 last:border-0 last:pb-0">
+                  <div key={item.id} className="flex items-center gap-3 sm:gap-4 pb-4 border-b border-[#E8DCC4]/30 last:border-0 last:pb-0">
                     <ProductImage
                       src={item.image_url}
                       alt={item.name}
-                      className="w-20 shrink-0 rounded-lg"
+                      className="w-14 sm:w-20 shrink-0 rounded-lg"
                     />
-                    <div className="flex-1">
-                      <h4 className="font-medium text-[#3A3A3A]">{item.name}</h4>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-medium text-[#3A3A3A] leading-snug line-clamp-2">{item.name}</h4>
                       <p className="text-sm text-[#6B7280]">₹{item.price.toFixed(0)} × {item.quantity}</p>
                     </div>
-                    <span className="font-medium text-[#3A3A3A]">₹{(item.price * item.quantity).toFixed(0)}</span>
+                    <span className="font-medium text-[#3A3A3A] shrink-0">₹{(item.price * item.quantity).toFixed(0)}</span>
                   </div>
                 ))}
                 <div className="flex justify-between text-sm text-[#6B7280]">
@@ -235,28 +145,167 @@ const Checkout = () => {
               </CardContent>
             </Card>
 
-            <div className="space-y-3">
+            <div className="grid grid-cols-3 lg:grid-cols-1 gap-2 sm:gap-3">
               {[
                 { icon: <ShieldCheck size={20} strokeWidth={2} className="text-[#2D5A4A]" />, text: "Secure SSL encryption" },
                 { icon: <Truck size={20} strokeWidth={2} className="text-[#2D5A4A]" />, text: "Fast & reliable delivery" },
                 { icon: <CheckCircle2 size={20} strokeWidth={2} className="text-[#2D5A4A]" />, text: "Order confirmation email" },
               ].map((item, idx) => (
-                <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-white border border-[#E8DCC4]/50">
+                <div
+                  key={idx}
+                  className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 p-3 rounded-xl bg-white border border-[#E8DCC4]/50 text-center lg:text-left"
+                >
                   {item.icon}
-                  <span className="text-sm text-[#6B7280]">{item.text}</span>
+                  <span className="text-xs sm:text-sm text-[#6B7280]">{item.text}</span>
                 </div>
               ))}
             </div>
+          </div>
 
+          {/* Shipping form */}
+          <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6 lg:order-1">
+            <Card>
+              <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
+                <CardTitle className="font-serif font-bold text-[#3A3A3A]">Shipping Information</CardTitle>
+                <CardDescription className="text-[#6B7280]">Enter your delivery details</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 px-4 sm:px-6 pb-4 sm:pb-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="firstName" className="font-medium text-[#3A3A3A]">First Name</Label>
+                    <Input
+                      id="firstName"
+                      autoComplete="given-name"
+                      placeholder="John"
+                      value={formData.firstName}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, firstName: e.target.value }))}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="lastName" className="font-medium text-[#3A3A3A]">Last Name</Label>
+                    <Input
+                      id="lastName"
+                      autoComplete="family-name"
+                      placeholder="Doe"
+                      value={formData.lastName}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, lastName: e.target.value }))}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="font-medium text-[#3A3A3A]">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="john@example.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+                    required
+                    className={inputClass}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="font-medium text-[#3A3A3A]">Phone</Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="+91 98765 43210"
+                    value={formData.phone}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
+                    className={inputClass}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="address" className="font-medium text-[#3A3A3A]">Address</Label>
+                  <Input
+                    id="address"
+                    autoComplete="street-address"
+                    placeholder="123 Main Street"
+                    value={formData.address}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
+                    required
+                    className={inputClass}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="city" className="font-medium text-[#3A3A3A]">City</Label>
+                    <Input
+                      id="city"
+                      autoComplete="address-level2"
+                      placeholder="Hubballi"
+                      value={formData.city}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, city: e.target.value }))}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="state" className="font-medium text-[#3A3A3A]">State</Label>
+                    <Input
+                      id="state"
+                      autoComplete="address-level1"
+                      placeholder="Karnataka"
+                      value={formData.state}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, state: e.target.value }))}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="zipCode" className="font-medium text-[#3A3A3A]">PIN Code</Label>
+                  <Input
+                    id="zipCode"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    placeholder="580020"
+                    value={formData.zipCode}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, zipCode: e.target.value }))}
+                    required
+                    className={inputClass}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Inline submit — tablet & PC */}
             <Button
               type="submit"
-              form="checkout-form"
               disabled={submitting}
-              className="w-full py-4 text-lg font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 transition-colors"
+              className="hidden lg:flex w-full min-h-[52px] py-4 text-lg font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 transition-colors"
             >
-              {submitting ? "Placing Order..." : "Place Order"}
+              {submitting ? "Placing Order..." : `Place Order · ₹${grandTotal.toFixed(0)}`}
             </Button>
+          </form>
+        </div>
+      </div>
+
+      {/* Sticky place-order bar — phone & tablet */}
+      <div className="lg:hidden sticky bottom-0 z-40 bg-white/95 backdrop-blur border-t border-[#E8DCC4]/60 pb-safe">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-[#6B7280] leading-tight">Total</p>
+            <p className="font-serif font-bold text-lg text-[#3A3A3A] leading-tight">
+              ₹{grandTotal.toFixed(0)}
+            </p>
           </div>
+          <Button
+            type="submit"
+            form="checkout-form"
+            disabled={submitting}
+            className="min-h-[48px] px-6 sm:px-8 font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 shrink-0"
+          >
+            {submitting ? "Placing Order..." : "Place Order"}
+          </Button>
         </div>
       </div>
     </div>
@@ -264,7 +313,7 @@ const Checkout = () => {
 };
 
 function useFormState() {
-  const [data, setData] = React.useState({
+  const [data, setData] = useState({
     firstName: "",
     lastName: "",
     email: "",
@@ -276,7 +325,5 @@ function useFormState() {
   });
   return [data, setData] as const;
 }
-
-import React from "react";
 
 export default Checkout;

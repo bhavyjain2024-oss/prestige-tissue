@@ -95,7 +95,80 @@
     @apply border-border;
   }
 
+  html {
+    /* Fluid base font: scales gently with viewport between phone and PC */
+    font-size: clamp(15px, 0.9vw + 12px, 17px);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-family: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Guard against any stray horizontal scroll on small screens */
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  @supports (overflow: clip) {
+    body {
+      overflow-x: clip;
+    }
+  }
+
+  img {
+    max-width: 100%;
+  }
+
+  /* Remove the grey tap flash and the double-tap zoom delay on touch devices */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /*
+   * iOS Safari auto-zooms when a focused form field is under 16px.
+   * Force 16px on touch devices (phones & tablets) so forms never jump.
+   */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Use the dynamic viewport height so full-screen pages don't jump
+     when the mobile browser URL bar shows/hides */
+  .min-h-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Hide scrollbars on horizontally scrollable rows (tabs, chips) */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Respect notches / home indicators on phones */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
   }
 }

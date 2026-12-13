@@ -58,42 +58,44 @@ export default function ProductCard({ product }: ProductCardProps) {
           imgClassName="transition-transform duration-500 group-hover:scale-105"
         />
       </Link>
-      <span className="pointer-events-none absolute top-3 left-3 z-10 inline-block max-w-[65%] truncate px-2 py-1 rounded-full text-[10px] font-medium bg-white/90 backdrop-blur text-[#3A3A3A] border border-[#E8DCC4]/50 uppercase tracking-tighter">
+      <span className="pointer-events-none absolute top-2 left-2 sm:top-3 sm:left-3 z-10 inline-block max-w-[62%] truncate px-2 py-1 rounded-full text-[9px] sm:text-[10px] font-medium bg-white/90 backdrop-blur text-[#3A3A3A] border border-[#E8DCC4]/50 uppercase tracking-tighter">
         {getCategoryLabel(product.category)}
       </span>
-      <div className="absolute top-3 right-3 z-20">
+      <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20">
         <Button
           variant="ghost"
           size="icon"
-          className="bg-white/90 backdrop-blur hover:bg-white"
+          className="h-10 w-10 sm:h-9 sm:w-9 bg-white/90 backdrop-blur hover:bg-white"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
             setLiked(!liked);
           }}
+          aria-label={liked ? "Remove from favourites" : "Add to favourites"}
         >
           <Heart size={18} strokeWidth={2} fill={liked ? "#EF4444" : "none"} />
         </Button>
       </div>
       <Link to={`/products/${product.id}`} className="block cursor-pointer">
-        <CardHeader className="p-4 pb-2">
-          <h3 className="font-serif font-semibold text-[#3A3A3A] leading-snug hover:text-[#2D5A4A] transition-colors">
+        <CardHeader className="p-3 sm:p-4 pb-2">
+          <h3 className="font-serif font-semibold text-sm sm:text-base text-[#3A3A3A] leading-snug hover:text-[#2D5A4A] transition-colors line-clamp-2">
             {product.name}
           </h3>
-          <p className="text-xs text-[#6B7280] mt-1 line-clamp-2">
+          <p className="hidden sm:block text-xs text-[#6B7280] mt-1 line-clamp-2">
             {product.description}
           </p>
         </CardHeader>
       </Link>
-      <CardFooter className="mt-auto p-4 pt-2">
+      <CardFooter className="mt-auto p-3 sm:p-4 pt-2">
         <div className="flex items-end justify-between w-full gap-2">
           <PriceDisplay price={product.price} mrp={product.mrp} variant="card" />
           <Button
             size="sm"
-            className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white px-3 py-2"
+            className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white px-3 py-2 min-h-[44px] min-w-[44px] shrink-0"
             onClick={handleAdd}
+            aria-label={`Add ${product.name} to cart`}
           >
-            <Plus size={16} strokeWidth={2} />
+            <Plus size={18} strokeWidth={2} />
           </Button>
         </div>
       </CardFooter>

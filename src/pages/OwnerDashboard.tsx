@@ -380,28 +380,28 @@ const OwnerDashboard = () => {
 
   return (
     <div className="min-h-screen bg-[#FAF9F5]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-serif font-bold text-[#3A3A3A]">Owner Dashboard</h1>
-            <p className="text-[#6B7280] text-sm mt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-6 sm:mb-8">
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#3A3A3A]">Owner Dashboard</h1>
+            <p className="text-[#6B7280] text-sm mt-1 break-words">
               Prestige Tissues by Laxmi Eco Ware
               {ownerEmail && <> · Signed in as {ownerEmail}</>}
             </p>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#2D5A4A] text-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#2D5A4A] text-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider shrink-0">
             <ShieldAlert size={14} strokeWidth={2} /> Owner Only
           </span>
         </div>
 
-        {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-8">
+        {/* Tabs — swipeable row on phone/tablet, wraps on PC */}
+        <div className="flex gap-2 mb-6 sm:mb-8 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap pb-1">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                 tab === t.id
                   ? "bg-[#3A3A3A] text-white"
                   : "bg-white border border-[#E8DCC4]/60 text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
@@ -423,40 +423,40 @@ const OwnerDashboard = () => {
             {/* ---------- OVERVIEW ---------- */}
             {tab === "overview" && (
               <div className="space-y-8">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                   <Card className="border-[#E8DCC4]/50">
-                    <CardContent className="p-5">
+                    <CardContent className="p-4 sm:p-5">
                       <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
                         <IndianRupee size={16} strokeWidth={2} /> Total Revenue
                       </div>
-                      <p className="font-serif font-bold text-2xl text-[#3A3A3A]">{formatMoney(stats.totalRevenue)}</p>
+                      <p className="font-serif font-bold text-xl sm:text-2xl text-[#3A3A3A] break-words">{formatMoney(stats.totalRevenue)}</p>
                       <p className="text-xs text-[#6B7280] mt-1">Excluding cancelled orders</p>
                     </CardContent>
                   </Card>
                   <Card className="border-[#E8DCC4]/50">
-                    <CardContent className="p-5">
+                    <CardContent className="p-4 sm:p-5">
                       <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
                         <ShoppingBag size={16} strokeWidth={2} /> Total Orders
                       </div>
-                      <p className="font-serif font-bold text-2xl text-[#3A3A3A]">{orders.length}</p>
+                      <p className="font-serif font-bold text-xl sm:text-2xl text-[#3A3A3A]">{orders.length}</p>
                       <p className="text-xs text-[#6B7280] mt-1">{stats.itemsSold} items sold</p>
                     </CardContent>
                   </Card>
                   <Card className="border-[#E8DCC4]/50">
-                    <CardContent className="p-5">
+                    <CardContent className="p-4 sm:p-5">
                       <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
                         <Clock size={16} strokeWidth={2} /> Pending Orders
                       </div>
-                      <p className="font-serif font-bold text-2xl text-amber-600">{stats.pendingCount}</p>
+                      <p className="font-serif font-bold text-xl sm:text-2xl text-amber-600">{stats.pendingCount}</p>
                       <p className="text-xs text-[#6B7280] mt-1">Need your attention</p>
                     </CardContent>
                   </Card>
                   <Card className="border-[#E8DCC4]/50">
-                    <CardContent className="p-5">
+                    <CardContent className="p-4 sm:p-5">
                       <div className="flex items-center gap-2 text-[#6B7280] text-xs font-medium uppercase tracking-wider mb-2">
                         <Users size={16} strokeWidth={2} /> Customers
                       </div>
-                      <p className="font-serif font-bold text-2xl text-[#3A3A3A]">{customers.length}</p>
+                      <p className="font-serif font-bold text-xl sm:text-2xl text-[#3A3A3A]">{customers.length}</p>
                       <p className="text-xs text-[#6B7280] mt-1">{stats.lowStock} products low on stock</p>
                     </CardContent>
                   </Card>
@@ -534,18 +534,18 @@ const OwnerDashboard = () => {
                     </div>
                     <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                       <div className="relative flex-1 sm:w-64">
-                        <Search size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280]" />
+                        <Search size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none" />
                         <Input
                           placeholder="Search name, email, phone, order #..."
                           value={orderSearch}
                           onChange={(e) => setOrderSearch(e.target.value)}
-                          className="pl-10 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
+                          className="pl-10 h-11 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
                         />
                       </div>
                       <select
                         value={orderStatusFilter}
                         onChange={(e) => setOrderStatusFilter(e.target.value)}
-                        className="px-3 py-2 rounded-xl border border-[#E8DCC4]/50 bg-white text-[#3A3A3A] text-sm cursor-pointer"
+                        className="px-3 h-11 rounded-xl border border-[#E8DCC4]/50 bg-white text-[#3A3A3A] text-sm cursor-pointer"
                       >
                         <option value="all">All Statuses</option>
                         {ORDER_STATUSES.map((s) => (
@@ -571,7 +571,7 @@ const OwnerDashboard = () => {
                           <div key={order.id} className="border border-[#E8DCC4]/60 rounded-2xl bg-white overflow-hidden">
                             <button
                               onClick={() => setExpandedOrder(expanded ? null : order.id)}
-                              className="w-full flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#FAF9F5] transition-colors"
+                              className="w-full flex flex-wrap items-center justify-between gap-3 px-4 py-3 min-h-[56px] text-left hover:bg-[#FAF9F5] transition-colors"
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 {expanded ? <ChevronDown size={18} strokeWidth={2} className="text-[#6B7280] shrink-0" /> : <ChevronRight size={18} strokeWidth={2} className="text-[#6B7280] shrink-0" />}
@@ -638,7 +638,7 @@ const OwnerDashboard = () => {
                                   <select
                                     value={order.status}
                                     onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                                    className="px-3 py-2 rounded-xl border border-[#E8DCC4]/60 bg-white text-[#3A3A3A] text-sm cursor-pointer"
+                                    className="px-3 h-11 rounded-xl border border-[#E8DCC4]/60 bg-white text-[#3A3A3A] text-sm cursor-pointer"
                                   >
                                     {ORDER_STATUSES.map((s) => (
                                       <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
@@ -796,7 +796,7 @@ const OwnerDashboard = () => {
                   </Card>
                 )}
 
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {products.map((product) => (
                     <Card key={product.id} className={`border-[#E8DCC4]/50 overflow-hidden ${!product.is_active ? "opacity-60" : ""}`}>
                       <ProductImage src={product.image_url} alt={product.name} className="w-full" />
@@ -816,7 +816,7 @@ const OwnerDashboard = () => {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1 border-[#E8DCC4] text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
+                            className="flex-1 min-h-[44px] border-[#E8DCC4] text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
                             onClick={() => { setEditingProduct(product); setShowAddForm(false); }}
                           >
                             <Pencil size={14} strokeWidth={2} className="mr-1" /> Edit
@@ -824,18 +824,20 @@ const OwnerDashboard = () => {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="border-[#E8DCC4] text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
+                            className="min-h-[44px] min-w-[44px] border-[#E8DCC4] text-[#3A3A3A] hover:bg-[#E8DCC4]/30"
                             onClick={() => handleToggleActive(product)}
                             title={product.is_active ? "Hide from store" : "Show in store"}
+                            aria-label={product.is_active ? "Hide from store" : "Show in store"}
                           >
                             {product.is_active ? <EyeOff size={14} strokeWidth={2} /> : <Eye size={14} strokeWidth={2} />}
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            className="border-red-200 text-red-600 hover:bg-red-50"
+                            className="min-h-[44px] min-w-[44px] border-red-200 text-red-600 hover:bg-red-50"
                             onClick={() => handleDeleteProduct(product)}
                             title="Delete product"
+                            aria-label="Delete product"
                           >
                             <Trash2 size={14} strokeWidth={2} />
                           </Button>
@@ -862,7 +864,7 @@ const OwnerDashboard = () => {
                       <p className="text-sm text-[#6B7280]">Customers who sign up will appear here.</p>
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
                       <table className="w-full text-left border-collapse min-w-[640px]">
                         <thead>
                           <tr className="border-b border-[#E8DCC4]/50">
