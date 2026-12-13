@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, Leaf, CheckCircle, Phone, MapPin, ArrowRight } from "lucide-react";
+import { Sparkles, Leaf, CheckCircle, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductCard from "@/components/ProductCard";
 import { Button } from "@/components/ui/button";
@@ -166,39 +166,7 @@ const Index = () => {
           )}
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="bg-[#2D5A4A] text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 text-center">
-          <p className="font-serif font-bold text-xl sm:text-2xl mb-1">Prestige Tissues</p>
-          <p className="text-xs sm:text-sm uppercase tracking-widest text-[#E8DCC4] mb-4">
-            by Laxmi Eco Ware
-          </p>
-          <p className="text-sm text-white/70 max-w-xl mx-auto px-2">
-            Soft, premium disposable tissues crafted for your everyday comfort.
-            Eco-friendly, gentle, and beautifully designed.
-          </p>
-          <div className="mt-8 flex flex-col items-center gap-3 text-sm">
-            <a
-              href="tel:+919448981880"
-              className="inline-flex items-center gap-2 min-h-[44px] px-3 font-medium text-white hover:text-[#E8DCC4] transition-colors"
-            >
-              <Phone size={16} strokeWidth={2} />
-              +91 9448981880
-            </a>
-            <p className="inline-flex items-start gap-2 text-white/80 max-w-md px-2">
-              <MapPin size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
-              <span>
-                Laxmi Eco Ware, 1, Hubballi - Dharwad Rd, Durgad Bail,
-                New Hubli, Hubballi, Karnataka 580020
-              </span>
-            </p>
-          </div>
-          <p className="text-xs text-white/50 mt-6 pb-safe">
-            © {new Date().getFullYear()} Prestige Tissues by Laxmi Eco Ware. All rights reserved.
-          </p>
-        </div>
-      </footer>
+      {/* Footer is rendered globally in App.tsx (includes the Owner Dashboard link at the end of the page) */}
     </div>
   );
 };

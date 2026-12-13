@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ShoppingCart, User, Menu, LayoutDashboard } from "lucide-react";
+import { ShoppingCart, User, Menu } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { supabase } from "@/integrations/supabase/client";
 import Logo from "./Logo";
@@ -14,7 +14,6 @@ import {
 
 const Header = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [isOwner, setIsOwner] = useState(false);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const location = useLocation();
   const { itemCount } = useCart();
@@ -22,13 +21,10 @@ const Header = () => {
   useEffect(() => {
     const checkOwner = async (userId?: string) => {
       if (!userId) {
-        setIsOwner(false);
         setIsSignedIn(false);
         return;
       }
       setIsSignedIn(true);
-      const { data } = await supabase.from("profiles").select("role").eq("id", userId).single();
-      setIsOwner(data?.role === "owner");
     };
 
     supabase.auth.getSession().then(({ data }) => checkOwner(data.session?.user?.id));
@@ -68,19 +64,6 @@ const Header = () => {
                 <Link to="/products" className={navLinkClass("/products")}>
                   Shop
                 </Link>
-                {isOwner && (
-                  <Link
-                    to="/owner"
-                    className={`px-3 py-2 rounded-lg transition-colors inline-flex items-center gap-1.5 ${
-                      location.pathname === "/owner"
-                        ? "text-white bg-[#2D5A4A]"
-                        : "text-[#2D5A4A] hover:bg-[#E8DCC4]/30"
-                    }`}
-                  >
-                    <LayoutDashboard size={16} strokeWidth={2} />
-                    Owner Dashboard
-                  </Link>
-                )}
               </nav>
             </div>
 
@@ -176,15 +159,6 @@ const Header = () => {
               >
                 {isSignedIn ? "My Account" : "Sign In / Create Account"}
               </Link>
-              {isOwner && (
-                <Link
-                  to="/owner"
-                  className="flex px-4 py-3.5 min-h-[48px] rounded-xl bg-[#2D5A4A] text-white font-medium items-center gap-2 hover:bg-[#234739] transition-colors"
-                >
-                  <LayoutDashboard size={18} strokeWidth={2} />
-                  Owner Dashboard
-                </Link>
-              )}
             </nav>
             <div className="pt-4 border-t border-[#E8DCC4]/30 pb-safe">
               <p className="text-xs text-[#6B7280] leading-relaxed">
