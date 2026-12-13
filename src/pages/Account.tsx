@@ -45,7 +45,6 @@ const Account = () => {
   const [loadingPayingItems, setLoadingPayingItems] = useState(false);
   const [storeUpiId, setStoreUpiId] = useState<string | null>(null);
   const [storePayeeName, setStorePayeeName] = useState<string>("Prestige Tissues by Laxmi Eco Ware");
-  const [storeStaticQrUrl, setStoreStaticQrUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const loadAccount = async () => {
@@ -73,13 +72,12 @@ const Account = () => {
 
         const { data: settingsData } = await supabase
           .from("store_settings")
-          .select("upi_id, payee_name, upi_qr_url")
+          .select("upi_id, payee_name")
           .eq("id", 1)
           .single();
         if (settingsData) {
           setStoreUpiId(settingsData.upi_id || null);
           if (settingsData.payee_name) setStorePayeeName(settingsData.payee_name);
-          if (settingsData.upi_qr_url) setStoreStaticQrUrl(settingsData.upi_qr_url);
         }
       } catch (err) {
         console.error("Error loading account:", err);
@@ -274,7 +272,6 @@ const Account = () => {
                   amount={Number(payingOrder.total)}
                   orderId={payingOrder.id}
                   orderRef={shortOrderRef(payingOrder.id)}
-                  staticQrUrl={storeStaticQrUrl}
                   onCancel={() => setPayingOrder(null)}
                 />
               ) : (

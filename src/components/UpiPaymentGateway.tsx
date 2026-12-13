@@ -31,8 +31,6 @@ interface UpiPaymentGatewayProps {
   orderId: string;
   /** Short order reference shown to the customer, e.g. #A1B2C3D4 */
   orderRef: string;
-  /** Optional static QR image uploaded by the store (shown as a backup) */
-  staticQrUrl?: string | null;
   /** Called when the customer cancels / goes back */
   onCancel: () => void;
 }
@@ -54,7 +52,6 @@ export default function UpiPaymentGateway({
   amount,
   orderId,
   orderRef,
-  staticQrUrl,
   onCancel,
 }: UpiPaymentGatewayProps) {
   const mobile = useMemo(() => isMobileDevice(), []);
@@ -211,24 +208,6 @@ export default function UpiPaymentGateway({
           Open any UPI app, scan this code, and confirm the payment of {formatINR(amount)}.
         </p>
       </div>
-
-      {/* Store's static QR (backup, uploaded by the owner) */}
-      {staticQrUrl && (
-        <div className="rounded-2xl border border-[#E8DCC4]/70 bg-[#FAF9F5] p-4 text-center space-y-3">
-          <p className="text-sm font-medium text-[#3A3A3A] flex items-center justify-center gap-2">
-            <QrCode size={18} strokeWidth={2} className="text-[#2D5A4A]" />
-            Store QR code
-          </p>
-          <img
-            src={staticQrUrl}
-            alt="Store UPI QR code"
-            className="mx-auto w-52 h-52 sm:w-60 sm:h-60 object-contain rounded-2xl bg-white border border-[#E8DCC4]/60 p-2"
-          />
-          <p className="text-xs text-[#6B7280] px-2">
-            Scan with any UPI app and pay {formatINR(amount)} to {payeeUpiId}.
-          </p>
-        </div>
-      )}
 
       {/* UPI ID copy row */}
       <div className="rounded-2xl border border-[#E8DCC4]/70 bg-white px-4 py-3 flex items-center gap-3">

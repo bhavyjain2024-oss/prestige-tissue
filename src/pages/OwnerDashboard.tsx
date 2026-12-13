@@ -1166,54 +1166,34 @@ const OwnerDashboard = () => {
                   <CardHeader>
                     <CardTitle className="font-serif font-bold text-[#3A3A3A] flex items-center gap-2">
                       <QrCode size={20} strokeWidth={2} className="text-[#2D5A4A]" />
-                      Static QR Code (optional backup)
+                      QR Code at Checkout
                     </CardTitle>
                     <CardDescription className="text-[#6B7280]">
-                      Optional. The checkout now generates a QR for each bill's exact amount
-                      automatically. Upload a static QR only if you want one shown as a backup.
+                      No upload needed. Checkout generates one QR per order with your UPI ID and
+                      the exact bill amount already filled in — customers just scan and pay, no
+                      typing the amount.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    {upiQrUrl ? (
-                      <div className="text-center space-y-3">
-                        <img
-                          src={upiQrUrl}
-                          alt="Your UPI QR code"
-                          className="mx-auto w-56 h-56 object-contain rounded-2xl bg-white border border-[#E8DCC4]/60 p-2"
-                        />
-                        <p className="text-sm text-[#2D5A4A] font-medium">Static QR saved</p>
-                        <div className="flex flex-col sm:flex-row gap-2 justify-center">
-                          <label className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white text-sm font-medium cursor-pointer transition-colors">
-                            <Upload size={16} strokeWidth={2} />
-                            {uploadingQr ? "Uploading..." : "Replace QR Code"}
-                            <input type="file" accept="image/*" className="hidden" onChange={handleQrUpload} disabled={uploadingQr} />
-                          </label>
-                          <Button
-                            variant="outline"
-                            onClick={handleRemoveQr}
-                            className="min-h-[44px] px-4 border-red-200 text-red-600 hover:bg-red-50"
-                          >
-                            <TrashIcon size={16} strokeWidth={2} className="mr-2" />
-                            Remove QR
-                          </Button>
-                        </div>
+                    <div className="text-center space-y-3 py-2">
+                      <div className="w-20 h-20 rounded-full bg-[#E8DCC4]/30 flex items-center justify-center mx-auto">
+                        <QrCode size={36} strokeWidth={1.5} className="text-[#2D5A4A]" />
                       </div>
-                    ) : (
-                      <div className="text-center space-y-3 py-2">
-                        <div className="w-20 h-20 rounded-full bg-[#E8DCC4]/30 flex items-center justify-center mx-auto">
-                          <QrCode size={36} strokeWidth={1.5} className="text-[#2D5A4A]" />
-                        </div>
-                        <p className="text-sm text-[#6B7280] px-2">
-                          No static QR uploaded. That's fine — the amount-specific QR is generated
-                          automatically at checkout from your UPI ID.
-                        </p>
-                        <label className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-[#2D5A4A] hover:bg-[#234a3d] text-white text-sm font-medium cursor-pointer transition-colors">
-                          <Upload size={18} strokeWidth={2} />
-                          {uploadingQr ? "Uploading..." : "Upload QR Code"}
-                          <input type="file" accept="image/*" className="hidden" onChange={handleQrUpload} disabled={uploadingQr} />
-                        </label>
-                      </div>
-                    )}
+                      <p className="text-sm text-[#6B7280] px-2">
+                        The QR is created automatically from your UPI ID above, so it always shows
+                        the correct amount for each order.
+                      </p>
+                      {upiQrUrl && (
+                        <Button
+                          variant="outline"
+                          onClick={handleRemoveQr}
+                          className="min-h-[44px] px-4 border-red-200 text-red-600 hover:bg-red-50"
+                        >
+                          <TrashIcon size={16} strokeWidth={2} className="mr-2" />
+                          Remove old uploaded QR
+                        </Button>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               </div>

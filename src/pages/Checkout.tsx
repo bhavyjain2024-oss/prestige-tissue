@@ -25,7 +25,6 @@ const Checkout = () => {
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "upi">("cash");
   const [upiId, setUpiId] = useState<string | null>(null);
   const [payeeName, setPayeeName] = useState<string>(DEFAULT_PAYEE_NAME);
-  const [staticQrUrl, setStaticQrUrl] = useState<string | null>(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   // Online payment flow: once the order is created we show the payment step.
@@ -52,14 +51,13 @@ const Checkout = () => {
   useEffect(() => {
     supabase
       .from("store_settings")
-      .select("upi_id, payee_name, upi_qr_url")
+      .select("upi_id, payee_name")
       .eq("id", 1)
       .single()
       .then(({ data }) => {
         if (data) {
           setUpiId(data.upi_id || null);
           if (data.payee_name) setPayeeName(data.payee_name);
-          if (data.upi_qr_url) setStaticQrUrl(data.upi_qr_url);
         }
         setSettingsLoaded(true);
       });
@@ -316,7 +314,6 @@ const Checkout = () => {
                       amount={pendingOrder.total}
                       orderId={pendingOrder.id}
                       orderRef={pendingOrder.ref}
-                      staticQrUrl={staticQrUrl}
                       onCancel={handlePaymentCancel}
                     />
                   ) : settingsLoaded ? (
