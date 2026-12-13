@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CreditCard, Mail, Phone, Home, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import ProductImage from "@/components/ProductImage";
 import { toast } from "sonner";
 
 const Checkout = () => {
@@ -206,14 +207,11 @@ const Checkout = () => {
               <CardContent className="space-y-4">
                 {items.map((item) => (
                   <div key={item.id} className="flex items-center gap-4 pb-4 border-b border-[#E8DCC4]/30 last:border-0 last:pb-0">
-                    <div className="w-16 h-16 rounded-lg bg-[#F7F3EA] flex items-center justify-center overflow-hidden">
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        className="w-full object-cover object-top"
-                        style={{ height: "62%" }}
-                      />
-                    </div>
+                    <ProductImage
+                      src={item.image_url}
+                      alt={item.name}
+                      className="w-20 shrink-0 rounded-lg"
+                    />
                     <div className="flex-1">
                       <h4 className="font-medium text-[#3A3A3A]">{item.name}</h4>
                       <p className="text-sm text-[#6B7280]">₹{item.price.toFixed(0)} × {item.quantity}</p>

@@ -3,6 +3,7 @@ import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trash2, ChevronLeft, CreditCard, ShieldCheck, Truck } from "lucide-react";
+import ProductImage from "@/components/ProductImage";
 import { toast } from "sonner";
 
 const Cart = () => {
@@ -49,14 +50,11 @@ const Cart = () => {
                 <CardContent className="p-0">
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-6">
                     <div className="md:col-span-3">
-                      <div className="aspect-[4/5] overflow-hidden rounded-xl bg-[#F7F3EA]">
-                        <img
-                          src={item.image_url}
-                          alt={item.name}
-                          className="w-full object-cover object-top"
-                          style={{ height: "62%" }}
-                        />
-                      </div>
+                      <ProductImage
+                        src={item.image_url}
+                        alt={item.name}
+                        className="w-full rounded-xl"
+                      />
                     </div>
                     <div className="md:col-span-6 flex flex-col justify-center">
                       <h3 className="font-serif font-semibold text-[#3A3A3A]">{item.name}</h3>

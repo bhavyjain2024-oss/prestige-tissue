@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { Plus, Heart } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Card, CardFooter, CardHeader } from "@/components/ui/card";
+import ProductImage from "@/components/ProductImage";
 import { toast } from "sonner";
 
 interface Product {
@@ -40,24 +41,23 @@ export default function ProductCard({ product }: ProductCardProps) {
   };
 
   return (
-    <Card className="relative overflow-hidden group border-[#E8DCC4]/50 hover:border-[#E8DCC4] transition-all duration-300">
-      <Link to={`/products/${product.id}`} className="block cursor-pointer" aria-label={`View ${product.name}`}>
-        <div className="relative aspect-[4/5] overflow-hidden bg-[#F7F3EA]">
-          {/* Main product photo only — bottom description panel of the poster is cropped out */}
-          <div className="absolute inset-0 overflow-hidden">
-            <img
-              src={product.image_url}
-              alt={product.name}
-              className="w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-              style={{ height: "62%" }}
-              loading="lazy"
-            />
-          </div>
-          <span className="absolute top-3 left-3 px-2 py-1 rounded-full text-[10px] font-medium bg-white/90 backdrop-blur text-[#3A3A3A] border border-[#E8DCC4]/50 uppercase tracking-tighter z-10">
-            {product.category}
-          </span>
-        </div>
+    <Card className="relative flex h-full flex-col overflow-hidden group border-[#E8DCC4]/50 hover:border-[#E8DCC4] transition-all duration-300">
+      <Link
+        to={`/products/${product.id}`}
+        className="block cursor-pointer"
+        aria-label={`View ${product.name}`}
+      >
+        {/* Main product photo only — bottom text panel of the poster is cropped out */}
+        <ProductImage
+          src={product.image_url}
+          alt={product.name}
+          className="w-full"
+          imgClassName="transition-transform duration-500 group-hover:scale-105"
+        />
       </Link>
+      <span className="pointer-events-none absolute top-3 left-3 z-10 inline-block max-w-[65%] truncate px-2 py-1 rounded-full text-[10px] font-medium bg-white/90 backdrop-blur text-[#3A3A3A] border border-[#E8DCC4]/50 uppercase tracking-tighter">
+        {product.category}
+      </span>
       <div className="absolute top-3 right-3 z-20">
         <Button
           variant="ghost"
@@ -73,14 +73,20 @@ export default function ProductCard({ product }: ProductCardProps) {
         </Button>
       </div>
       <Link to={`/products/${product.id}`} className="block cursor-pointer">
-        <CardHeader className="p-4 pt-0">
-          <h3 className="font-serif font-semibold text-[#3A3A3A] leading-tight hover:text-[#2D5A4A] transition-colors">{product.name}</h3>
-          <p className="text-xs text-[#6B7280] mt-1 line-clamp-2">{product.description}</p>
+        <CardHeader className="p-4 pb-2">
+          <h3 className="font-serif font-semibold text-[#3A3A3A] leading-snug hover:text-[#2D5A4A] transition-colors">
+            {product.name}
+          </h3>
+          <p className="text-xs text-[#6B7280] mt-1 line-clamp-2">
+            {product.description}
+          </p>
         </CardHeader>
       </Link>
-      <CardFooter className="p-4 pt-0">
+      <CardFooter className="mt-auto p-4 pt-2">
         <div className="flex items-center justify-between w-full">
-          <span className="font-serif font-bold text-[#3A3A3A] text-lg">₹{product.price.toFixed(0)}</span>
+          <span className="font-serif font-bold text-[#3A3A3A] text-lg">
+            ₹{product.price.toFixed(0)}
+          </span>
           <Button
             size="sm"
             className="bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white px-3 py-2"
