@@ -73,12 +73,12 @@ export default function Footer() {
 
         {/* Owner Dashboard — directly below the address, at the lower end of the page (owner accounts only) */}
         {isOwner && location.pathname !== "/owner" && (
-          <div className="mt-5">
+          <div className="mt-6">
             <Link
               to="/owner"
-              className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-full bg-white/10 border border-white/25 text-sm font-medium text-white hover:bg-white/20 transition-colors"
+              className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-full bg-[#E8DCC4] text-[#2D5A4A] text-sm font-bold shadow-lg hover:bg-white transition-colors"
             >
-              <LayoutDashboard size={16} strokeWidth={2} />
+              <LayoutDashboard size={18} strokeWidth={2} />
               Owner Dashboard
             </Link>
           </div>

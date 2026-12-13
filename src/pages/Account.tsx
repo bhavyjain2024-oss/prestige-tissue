@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { User, Package, ChevronRight } from "lucide-react";
+import { User, Package, ChevronRight, LayoutDashboard } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -111,6 +111,9 @@ const Account = () => {
   }
 
   const inputClass = "h-11 rounded-xl border-[#E8DCC4]/50 text-sm";
+  const isOwner =
+    user?.email?.toLowerCase() === "bhavyjain2024@gmail.com" ||
+    profile?.role === "owner";
 
   return (
     <div className="min-h-screen bg-[#FAF9F5]">
@@ -141,6 +144,17 @@ const Account = () => {
                   {profile?.first_name || ""} {profile?.last_name || ""}
                 </h3>
                 <p className="text-sm text-[#6B7280] break-all">{user.email}</p>
+                {isOwner && (
+                  <Button
+                    asChild
+                    className="mt-4 w-full min-h-[48px] bg-[#2D5A4A] hover:bg-[#234a3d] text-white font-serif"
+                  >
+                    <Link to="/owner">
+                      <LayoutDashboard size={18} strokeWidth={2} className="mr-2" />
+                      Owner Dashboard
+                    </Link>
+                  </Button>
+                )}
               </CardContent>
             </Card>
 
