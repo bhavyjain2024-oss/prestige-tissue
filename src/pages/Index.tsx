@@ -145,6 +145,23 @@ const Index = () => {
           )}
         </div>
       </section>
+
+      {/* Footer */}
+      <footer className="bg-[#2D5A4A] text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center">
+          <p className="font-serif font-bold text-2xl mb-1">Prestige Tissues</p>
+          <p className="text-sm uppercase tracking-widest text-[#E8DCC4] mb-4">
+            by Laxmi Eco Ware
+          </p>
+          <p className="text-sm text-white/70 max-w-xl mx-auto">
+            Soft, premium disposable tissues crafted for your everyday comfort.
+            Eco-friendly, gentle, and beautifully designed.
+          </p>
+          <p className="text-xs text-white/50 mt-6">
+            © {new Date().getFullYear()} Prestige Tissues by Laxmi Eco Ware. All rights reserved.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 };

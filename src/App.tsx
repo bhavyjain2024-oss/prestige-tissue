@@ -12,6 +12,7 @@ import Checkout from "./pages/Checkout";
 import Login from "./pages/Login";
 import Account from "./pages/Account";
 import { CartProvider } from "@/context/CartContext";
+import Header from "@/components/Header";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -56,6 +57,7 @@ const App = () => (
       <Sonner />
       <CartProvider>
         <BrowserRouter>
+          <Header />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/products" element={<Products />} />
