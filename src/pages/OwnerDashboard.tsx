@@ -29,6 +29,9 @@ import {
   X,
   Eye,
   EyeOff,
+  QrCode,
+  Upload,
+  Trash2 as TrashIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import ProductImage from "@/components/ProductImage";
@@ -51,6 +54,7 @@ type Order = {
   total: number;
   status: string;
   payment_status: string;
+  payment_method?: string | null;
   created_at: string;
 };
 
@@ -88,7 +92,7 @@ type Customer = {
   role: string | null;
 };
 
-type Tab = "overview" | "orders" | "products" | "customers";
+type Tab = "overview" | "orders" | "products" | "customers" | "payments";
 
 const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
 
@@ -131,16 +135,22 @@ const OwnerDashboard = () => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const [upiQrUrl, setUpiQrUrl] = useState<string | null>(null);
+  const [upiId, setUpiId] = useState("");
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [uploadingQr, setUploadingQr] = useState(false);
+
   // ---------- Load dashboard data (open access — no login required) ----------
   useEffect(() => {
     const load = async () => {
       setLoadingData(true);
       try {
-        const [ordersRes, itemsRes, productsRes, customersRes] = await Promise.all([
+        const [ordersRes, itemsRes, productsRes, customersRes, settingsRes] = await Promise.all([
           supabase.from("orders").select("*").order("created_at", { ascending: false }),
           supabase.from("order_items").select("*"),
           supabase.from("products").select("*").order("image_url"),
           supabase.from("profiles").select("*").order("updated_at", { ascending: false }),
+          supabase.from("store_settings").select("*").eq("id", 1).single(),
         ]);
         if (ordersRes.error) throw ordersRes.error;
         if (itemsRes.error) throw itemsRes.error;
@@ -150,6 +160,10 @@ const OwnerDashboard = () => {
         setOrderItems((itemsRes.data || []) as OrderItem[]);
         setProducts((productsRes.data || []) as Product[]);
         setCustomers((customersRes.data || []) as Customer[]);
+        if (settingsRes.data) {
+          setUpiQrUrl(settingsRes.data.upi_qr_url || null);
+          setUpiId(settingsRes.data.upi_id || "");
+        }
       } catch (err) {
         console.error("Error loading dashboard data:", err);
         toast.error("Could not load dashboard data. Please try again.");
@@ -287,6 +301,68 @@ const OwnerDashboard = () => {
     }
   };
 
+  // ---------- Payment settings (UPI QR) ----------
+  const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file for the QR code");
+      return;
+    }
+    setUploadingQr(true);
+    try {
+      const ext = file.name.split(".").pop() || "png";
+      const path = `upi-qr.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from("payment-qr")
+        .upload(path, file, { upsert: true, contentType: file.type });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from("payment-qr").getPublicUrl(path);
+      const publicUrl = `${data.publicUrl}?t=${Date.now()}`;
+      const { error } = await supabase
+        .from("store_settings")
+        .update({ upi_qr_url: publicUrl, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+      setUpiQrUrl(publicUrl);
+      toast.success("QR code updated! Customers will now see it at checkout.");
+    } catch (err: any) {
+      toast.error("Could not upload QR code: " + (err.message || "please try again"));
+    } finally {
+      setUploadingQr(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveQr = async () => {
+    if (!window.confirm("Remove the UPI QR code from checkout?")) return;
+    const { error } = await supabase
+      .from("store_settings")
+      .update({ upi_qr_url: null, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    if (error) {
+      toast.error("Could not remove QR code: " + error.message);
+      return;
+    }
+    setUpiQrUrl(null);
+    toast.success("QR code removed");
+  };
+
+  const handleSaveUpiId = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPayment(true);
+    const { error } = await supabase
+      .from("store_settings")
+      .update({ upi_id: upiId.trim() || null, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    setSavingPayment(false);
+    if (error) {
+      toast.error("Could not save UPI ID: " + error.message);
+      return;
+    }
+    toast.success("UPI ID saved");
+  };
+
   const handleDeleteProduct = async (product: Product) => {
     if (!window.confirm(`Delete "${product.name}" permanently? This cannot be undone.`)) return;
     const { error } = await supabase.from("products").delete().eq("id", product.id);
@@ -303,6 +379,7 @@ const OwnerDashboard = () => {
     { id: "orders", label: `Orders (${orders.length})`, icon: <ShoppingBag size={18} strokeWidth={2} /> },
     { id: "products", label: `Products (${products.length})`, icon: <Package size={18} strokeWidth={2} /> },
     { id: "customers", label: `Customers (${customers.length})`, icon: <Users size={18} strokeWidth={2} /> },
+    { id: "payments", label: "Payments", icon: <QrCode size={18} strokeWidth={2} /> },
   ];
 
   return (
@@ -539,7 +616,9 @@ const OwnerDashboard = () => {
                                     <p className="text-[#6B7280]">Subtotal: {formatMoney(Number(order.subtotal))}</p>
                                     <p className="text-[#6B7280]">Shipping: {formatMoney(Number(order.shipping))}</p>
                                     <p className="text-[#3A3A3A] font-semibold">Total: {formatMoney(Number(order.total))}</p>
-                                    <p className="text-xs text-[#6B7280] capitalize">Payment: {order.payment_status}</p>
+                                    <p className="text-xs text-[#6B7280] capitalize">
+                                      Payment: {order.payment_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status}
+                                    </p>
                                   </div>
                                 </div>
 
@@ -825,6 +904,108 @@ const OwnerDashboard = () => {
                   )}
                 </CardContent>
               </Card>
+            )}
+
+            {/* ---------- PAYMENTS ---------- */}
+            {tab === "payments" && (
+              <div className="grid lg:grid-cols-2 gap-6 items-start">
+                <Card className="border-[#E8DCC4]/50">
+                  <CardHeader>
+                    <CardTitle className="font-serif font-bold text-[#3A3A3A] flex items-center gap-2">
+                      <QrCode size={20} strokeWidth={2} className="text-[#2D5A4A]" />
+                      UPI QR Code
+                    </CardTitle>
+                    <CardDescription className="text-[#6B7280]">
+                      Upload your UPI QR code — customers will see it at checkout when they choose UPI payment.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {upiQrUrl ? (
+                      <div className="text-center space-y-3">
+                        <img
+                          src={upiQrUrl}
+                          alt="Your UPI QR code"
+                          className="mx-auto w-56 h-56 object-contain rounded-2xl bg-white border border-[#E8DCC4]/60 p-2"
+                        />
+                        <p className="text-sm text-[#2D5A4A] font-medium">This QR code is live at checkout</p>
+                        <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                          <label className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white text-sm font-medium cursor-pointer transition-colors">
+                            <Upload size={16} strokeWidth={2} />
+                            {uploadingQr ? "Uploading..." : "Replace QR Code"}
+                            <input type="file" accept="image/*" className="hidden" onChange={handleQrUpload} disabled={uploadingQr} />
+                          </label>
+                          <Button
+                            variant="outline"
+                            onClick={handleRemoveQr}
+                            className="min-h-[44px] px-4 border-red-200 text-red-600 hover:bg-red-50"
+                          >
+                            <TrashIcon size={16} strokeWidth={2} className="mr-2" />
+                            Remove QR
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center space-y-3 py-2">
+                        <div className="w-20 h-20 rounded-full bg-[#E8DCC4]/30 flex items-center justify-center mx-auto">
+                          <QrCode size={36} strokeWidth={1.5} className="text-[#2D5A4A]" />
+                        </div>
+                        <p className="text-sm text-[#6B7280] px-2">
+                          No QR code uploaded yet. Upload a screenshot/photo of your UPI QR code (GPay, PhonePe, Paytm, etc.).
+                        </p>
+                        <label className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-[#2D5A4A] hover:bg-[#234a3d] text-white text-sm font-medium cursor-pointer transition-colors">
+                          <Upload size={18} strokeWidth={2} />
+                          {uploadingQr ? "Uploading..." : "Upload QR Code"}
+                          <input type="file" accept="image/*" className="hidden" onChange={handleQrUpload} disabled={uploadingQr} />
+                        </label>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <div className="space-y-6">
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">UPI ID (optional)</CardTitle>
+                      <CardDescription className="text-[#6B7280]">
+                        Shown below the QR code at checkout so customers can also pay by entering your UPI ID.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <form onSubmit={handleSaveUpiId} className="space-y-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="upiId" className="text-xs font-medium text-[#6B7280] uppercase">Your UPI ID</Label>
+                          <Input
+                            id="upiId"
+                            placeholder="e.g. yourname@okhdfcbank"
+                            value={upiId}
+                            onChange={(e) => setUpiId(e.target.value)}
+                            className="h-12 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
+                          />
+                        </div>
+                        <Button
+                          type="submit"
+                          disabled={savingPayment}
+                          className="w-full min-h-[48px] bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white font-serif disabled:opacity-60"
+                        >
+                          <Save size={16} strokeWidth={2} className="mr-2" />
+                          {savingPayment ? "Saving..." : "Save UPI ID"}
+                        </Button>
+                      </form>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">How payments work</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3 text-sm text-[#6B7280]">
+                      <p><span className="font-semibold text-[#3A3A3A]">Cash on Delivery:</span> Customer pays in cash when the order is delivered. The order shows as payment pending until you collect it.</p>
+                      <p><span className="font-semibold text-[#3A3A3A]">UPI:</span> Customer scans your QR code and pays before placing the order. The order shows as paid, with payment method "UPI" in the Orders tab.</p>
+                      <p>Each order in the Orders tab shows whether the customer chose Cash or UPI.</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
             )}
           </>
         )}

@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChevronLeft, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
+import { ChevronLeft, ShieldCheck, Truck, CheckCircle2, Banknote, QrCode, Smartphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductImage from "@/components/ProductImage";
 import { toast } from "sonner";
@@ -15,6 +15,23 @@ const Checkout = () => {
   const { items, total, clearCart } = useCart();
   const [formData, setFormData] = useFormState();
   const [submitting, setSubmitting] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "upi">("cash");
+  const [upiQrUrl, setUpiQrUrl] = useState<string | null>(null);
+  const [upiId, setUpiId] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase
+      .from("store_settings")
+      .select("upi_qr_url, upi_id")
+      .eq("id", 1)
+      .single()
+      .then(({ data }) => {
+        if (data) {
+          setUpiQrUrl(data.upi_qr_url);
+          setUpiId(data.upi_id);
+        }
+      });
+  }, []);
 
   const shippingTotal = total >= 499 ? 0 : 49;
   const grandTotal = total + shippingTotal;
@@ -51,7 +68,8 @@ const Checkout = () => {
           shipping: shippingTotal,
           total: grandTotal,
           status: "confirmed",
-          payment_status: "paid",
+          payment_method: paymentMethod,
+          payment_status: paymentMethod === "upi" ? "paid" : "pending",
         })
         .select()
         .single();
@@ -77,7 +95,10 @@ const Checkout = () => {
 
       clearCart();
       toast.success("Order placed!", {
-        description: `Thank you for your order, ${formData.name}!`,
+        description:
+          paymentMethod === "upi"
+            ? `Thank you, ${formData.name}! Please complete your UPI payment of ₹${grandTotal.toFixed(0)}.`
+            : `Thank you for your order, ${formData.name}! Please keep ₹${grandTotal.toFixed(0)} ready for cash on delivery.`,
       });
       navigate("/account");
     } catch (err) {
@@ -260,6 +281,87 @@ const Checkout = () => {
                     className={inputClass}
                   />
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Payment method */}
+            <Card>
+              <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
+                <CardTitle className="font-serif font-bold text-[#3A3A3A]">Payment Method</CardTitle>
+                <CardDescription className="text-[#6B7280]">Choose how you would like to pay</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 px-4 sm:px-6 pb-4 sm:pb-6">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("cash")}
+                  className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
+                    paymentMethod === "cash"
+                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5"
+                      : "border-[#E8DCC4]/70 bg-white hover:border-[#2D5A4A]/50"
+                  }`}
+                >
+                  <span className="w-11 h-11 rounded-full bg-[#E8DCC4]/40 flex items-center justify-center shrink-0">
+                    <Banknote size={22} strokeWidth={2} className="text-[#2D5A4A]" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-[#3A3A3A]">Cash on Delivery</span>
+                    <span className="block text-sm text-[#6B7280]">Pay ₹{grandTotal.toFixed(0)} in cash when your order arrives</span>
+                  </span>
+                  <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "cash" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
+                    {paymentMethod === "cash" && <span className="w-2.5 h-2.5 rounded-full bg-[#2D5A4A]" />}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("upi")}
+                  className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
+                    paymentMethod === "upi"
+                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5"
+                      : "border-[#E8DCC4]/70 bg-white hover:border-[#2D5A4A]/50"
+                  }`}
+                >
+                  <span className="w-11 h-11 rounded-full bg-[#E8DCC4]/40 flex items-center justify-center shrink-0">
+                    <Smartphone size={22} strokeWidth={2} className="text-[#2D5A4A]" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-[#3A3A3A]">UPI Payment</span>
+                    <span className="block text-sm text-[#6B7280]">Pay ₹{grandTotal.toFixed(0)} now via GPay / PhonePe / Paytm</span>
+                  </span>
+                  <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "upi" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
+                    {paymentMethod === "upi" && <span className="w-2.5 h-2.5 rounded-full bg-[#2D5A4A]" />}
+                  </span>
+                </button>
+
+                {paymentMethod === "upi" && (
+                  <div className="rounded-2xl border border-[#E8DCC4]/70 bg-[#FAF9F5] p-4 text-center space-y-3">
+                    {upiQrUrl ? (
+                      <>
+                        <p className="text-sm font-medium text-[#3A3A3A] flex items-center justify-center gap-2">
+                          <QrCode size={18} strokeWidth={2} className="text-[#2D5A4A]" />
+                          Scan this QR code to pay ₹{grandTotal.toFixed(0)}
+                        </p>
+                        <img
+                          src={upiQrUrl}
+                          alt="UPI payment QR code"
+                          className="mx-auto w-52 h-52 sm:w-60 sm:h-60 object-contain rounded-2xl bg-white border border-[#E8DCC4]/60 p-2"
+                        />
+                        {upiId && (
+                          <p className="text-sm text-[#6B7280]">
+                            UPI ID: <span className="font-semibold text-[#3A3A3A]">{upiId}</span>
+                          </p>
+                        )}
+                        <p className="text-xs text-[#6B7280] px-2">
+                          Pay using any UPI app, then place your order below. Keep the payment screenshot handy.
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-sm text-[#6B7280] py-2 px-2">
+                        UPI QR code is being set up by the store. Please choose Cash on Delivery for now, or pay to the store's UPI ID when your order is confirmed.
+                      </p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
