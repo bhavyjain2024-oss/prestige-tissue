@@ -64,6 +64,8 @@ type Order = {
   payment_verified_by?: string | null;
   payment_claim_ref?: string | null;
   payment_claim_at?: string | null;
+  confirmation_email_at?: string | null;
+  confirmation_whatsapp_at?: string | null;
   created_at: string;
 };
 
@@ -125,6 +127,47 @@ function formatDate(iso: string) {
 
 function formatMoney(n: number) {
   return `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+}
+
+function whatsappNumber(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 12 && digits.startsWith("91")) return digits;
+  if (digits.length > 10) return digits;
+  return null;
+}
+
+function buildWhatsAppMessage(order: Order, items: OrderItem[]): string {
+  const lines: string[] = [];
+  lines.push(`*Prestige Tissues by Laxmi Eco Ware*`);
+  lines.push(`Order #${order.id.slice(0, 8).toUpperCase()} — ${order.status === "confirmed" ? "CONFIRMED ✅" : order.status}`);
+  lines.push("");
+  lines.push("Items ordered:");
+  for (const i of items) {
+    lines.push(`• ${i.product_name} × ${i.quantity} — ${formatMoney(Number(i.total_price))}`);
+  }
+  lines.push("");
+  lines.push(`Subtotal: ${formatMoney(Number(order.subtotal))}`);
+  lines.push(`Delivery: ${Number(order.shipping) === 0 ? "FREE" : formatMoney(Number(order.shipping))}`);
+  lines.push(`Total: ${formatMoney(Number(order.total))}`);
+  lines.push(
+    `Payment: ${
+      order.payment_status === "paid"
+        ? order.payment_method === "razorpay"
+          ? "Paid online (UPI / Card / Netbanking)"
+          : order.payment_method === "upi"
+            ? "Paid via UPI"
+            : "Paid"
+        : order.payment_method === "cash"
+          ? "Cash on Delivery — please keep the amount ready"
+          : "Payment pending"
+    }`
+  );
+  lines.push("");
+  lines.push(`Deliver to: ${order.first_name} ${order.last_name || ""}`.trim());
+  lines.push(`${order.address}, ${order.city}, ${order.state} - ${order.zip_code}`);
+  return lines.join("\n");
 }
 
 const OwnerDashboard = () => {
@@ -286,6 +329,10 @@ const OwnerDashboard = () => {
           : o
       )
     );
+    // Email/WhatsApp the customer their confirmed bill summary.
+    supabase.functions
+      .invoke("send-order-confirmation", { body: { orderId: order.id } })
+      .catch((notifyErr) => console.error("Confirmation send failed:", notifyErr));
     toast.success(`Payment verified — order #${order.id.slice(0, 8).toUpperCase()} confirmed`);
   };
 
@@ -736,6 +783,19 @@ const OwnerDashboard = () => {
                                         Paid: {formatDate(order.paid_at)}
                                       </p>
                                     )}
+                                    {(order.confirmation_email_at || order.confirmation_whatsapp_at) && (
+                                      <p className="text-xs text-[#6B7280]">
+                                        Confirmation sent:{" "}
+                                        <span className="font-medium text-[#3A3A3A]">
+                                          {[
+                                            order.confirmation_email_at ? "Email" : null,
+                                            order.confirmation_whatsapp_at ? "WhatsApp" : null,
+                                          ]
+                                            .filter(Boolean)
+                                            .join(" + ")}
+                                        </span>
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
 
@@ -754,6 +814,30 @@ const OwnerDashboard = () => {
                                     </div>
                                   )}
                                 </div>
+
+                                {(() => {
+                                  const waNumber = whatsappNumber(order.phone);
+                                  if (!waNumber) return null;
+                                  const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(
+                                    buildWhatsAppMessage(order, items)
+                                  )}`;
+                                  return (
+                                    <div className="flex flex-wrap items-center gap-3">
+                                      <a
+                                        href={waLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl bg-[#25D366] hover:bg-[#1fb857] text-white text-sm font-medium transition-colors"
+                                      >
+                                        <Smartphone size={16} strokeWidth={2} />
+                                        WhatsApp order summary to customer
+                                      </a>
+                                      <span className="text-xs text-[#6B7280]">
+                                        Opens WhatsApp with the full bill pre-filled — just press send.
+                                      </span>
+                                    </div>
+                                  );
+                                })()}
 
                                 <div className="flex flex-wrap items-center gap-3">
                                   <Label className="text-sm font-medium text-[#3A3A3A]">Order Status</Label>
