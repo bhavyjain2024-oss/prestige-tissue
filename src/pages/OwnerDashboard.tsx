@@ -30,6 +30,7 @@ import {
   Eye,
   EyeOff,
   QrCode,
+  Smartphone,
   Upload,
   Trash2 as TrashIcon,
 } from "lucide-react";
@@ -55,6 +56,8 @@ type Order = {
   status: string;
   payment_status: string;
   payment_method?: string | null;
+  upi_ref?: string | null;
+  paid_at?: string | null;
   created_at: string;
 };
 
@@ -137,6 +140,7 @@ const OwnerDashboard = () => {
 
   const [upiQrUrl, setUpiQrUrl] = useState<string | null>(null);
   const [upiId, setUpiId] = useState("");
+  const [payeeName, setPayeeName] = useState("");
   const [savingPayment, setSavingPayment] = useState(false);
   const [uploadingQr, setUploadingQr] = useState(false);
 
@@ -163,6 +167,7 @@ const OwnerDashboard = () => {
         if (settingsRes.data) {
           setUpiQrUrl(settingsRes.data.upi_qr_url || null);
           setUpiId(settingsRes.data.upi_id || "");
+          setPayeeName(settingsRes.data.payee_name || "");
         }
       } catch (err) {
         console.error("Error loading dashboard data:", err);
@@ -353,14 +358,18 @@ const OwnerDashboard = () => {
     setSavingPayment(true);
     const { error } = await supabase
       .from("store_settings")
-      .update({ upi_id: upiId.trim() || null, updated_at: new Date().toISOString() })
+      .update({
+        upi_id: upiId.trim() || null,
+        payee_name: payeeName.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", 1);
     setSavingPayment(false);
     if (error) {
-      toast.error("Could not save UPI ID: " + error.message);
+      toast.error("Could not save UPI settings: " + error.message);
       return;
     }
-    toast.success("UPI ID saved");
+    toast.success("UPI settings saved — customers can now pay at checkout");
   };
 
   const handleDeleteProduct = async (product: Product) => {
@@ -619,6 +628,16 @@ const OwnerDashboard = () => {
                                     <p className="text-xs text-[#6B7280] capitalize">
                                       Payment: {order.payment_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status}
                                     </p>
+                                    {order.payment_method === "upi" && order.upi_ref && (
+                                      <p className="text-xs text-[#6B7280]">
+                                        UPI Ref: <span className="font-medium text-[#3A3A3A]">{order.upi_ref}</span>
+                                      </p>
+                                    )}
+                                    {order.payment_method === "upi" && order.paid_at && (
+                                      <p className="text-xs text-[#6B7280]">
+                                        Paid: {formatDate(order.paid_at)}
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
 
@@ -909,14 +928,87 @@ const OwnerDashboard = () => {
             {/* ---------- PAYMENTS ---------- */}
             {tab === "payments" && (
               <div className="grid lg:grid-cols-2 gap-6 items-start">
+                <div className="space-y-6">
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A] flex items-center gap-2">
+                        <Smartphone size={20} strokeWidth={2} className="text-[#2D5A4A]" />
+                        UPI Payment Gateway
+                      </CardTitle>
+                      <CardDescription className="text-[#6B7280]">
+                        When a customer chooses UPI at checkout, their GPay / PhonePe / Paytm app
+                        opens directly with your UPI ID and the exact bill amount already filled in.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <form onSubmit={handleSaveUpiId} className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="upiId" className="text-xs font-medium text-[#6B7280] uppercase">Your UPI ID</Label>
+                          <Input
+                            id="upiId"
+                            placeholder="e.g. 9448981880@idfcbank"
+                            value={upiId}
+                            onChange={(e) => setUpiId(e.target.value)}
+                            className="h-12 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
+                          />
+                          <p className="text-xs text-[#6B7280]">
+                            The UPI ID money is sent to. Find it in your GPay / PhonePe / bank app.
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="payeeName" className="text-xs font-medium text-[#6B7280] uppercase">Payee Name (shown in customer's UPI app)</Label>
+                          <Input
+                            id="payeeName"
+                            placeholder="e.g. Prestige Tissues by Laxmi Eco Ware"
+                            value={payeeName}
+                            onChange={(e) => setPayeeName(e.target.value)}
+                            className="h-12 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
+                          />
+                        </div>
+                        <Button
+                          type="submit"
+                          disabled={savingPayment}
+                          className="w-full min-h-[48px] bg-[#2D5A4A] hover:bg-[#234a3d] text-white font-serif disabled:opacity-60"
+                        >
+                          <Save size={16} strokeWidth={2} className="mr-2" />
+                          {savingPayment ? "Saving..." : "Save UPI Settings"}
+                        </Button>
+                        {upiId.trim() ? (
+                          <p className="text-sm text-[#2D5A4A] font-medium flex items-center gap-1.5">
+                            <CheckCircle2 size={16} strokeWidth={2} />
+                            UPI gateway is live — customers can pay {upiId.trim()} at checkout.
+                          </p>
+                        ) : (
+                          <p className="text-sm text-amber-700 font-medium">
+                            No UPI ID saved yet — UPI option is hidden at checkout until you add one.
+                          </p>
+                        )}
+                      </form>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-[#E8DCC4]/50">
+                    <CardHeader>
+                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">How payments work</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3 text-sm text-[#6B7280]">
+                      <p><span className="font-semibold text-[#3A3A3A]">Cash on Delivery:</span> Customer pays in cash when the order is delivered. The order shows as payment pending until you collect it.</p>
+                      <p><span className="font-semibold text-[#3A3A3A]">UPI:</span> Customer places the order, then taps "Pay with GPay / PhonePe / Paytm". Their UPI app opens with your UPI ID and the exact bill amount pre-filled — they just enter their UPI PIN. On a computer, they scan a QR code generated for that exact amount.</p>
+                      <p>After paying, the customer taps "I have paid" (and can add their UPI reference number). The order then shows as <span className="font-semibold text-[#3A3A3A]">paid</span> in the Orders tab, with the UPI ref and payment time. If they close the app mid-payment, they can finish paying anytime from My Account → Orders → Pay Now.</p>
+                      <p>Money goes straight to your bank account — always cross-check the UPI ref in your bank app for large orders.</p>
+                    </CardContent>
+                  </Card>
+                </div>
+
                 <Card className="border-[#E8DCC4]/50">
                   <CardHeader>
                     <CardTitle className="font-serif font-bold text-[#3A3A3A] flex items-center gap-2">
                       <QrCode size={20} strokeWidth={2} className="text-[#2D5A4A]" />
-                      UPI QR Code
+                      Static QR Code (optional backup)
                     </CardTitle>
                     <CardDescription className="text-[#6B7280]">
-                      Upload your UPI QR code — customers will see it at checkout when they choose UPI payment.
+                      Optional. The checkout now generates a QR for each bill's exact amount
+                      automatically. Upload a static QR only if you want one shown as a backup.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -927,7 +1019,7 @@ const OwnerDashboard = () => {
                           alt="Your UPI QR code"
                           className="mx-auto w-56 h-56 object-contain rounded-2xl bg-white border border-[#E8DCC4]/60 p-2"
                         />
-                        <p className="text-sm text-[#2D5A4A] font-medium">This QR code is live at checkout</p>
+                        <p className="text-sm text-[#2D5A4A] font-medium">Static QR saved</p>
                         <div className="flex flex-col sm:flex-row gap-2 justify-center">
                           <label className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white text-sm font-medium cursor-pointer transition-colors">
                             <Upload size={16} strokeWidth={2} />
@@ -950,7 +1042,8 @@ const OwnerDashboard = () => {
                           <QrCode size={36} strokeWidth={1.5} className="text-[#2D5A4A]" />
                         </div>
                         <p className="text-sm text-[#6B7280] px-2">
-                          No QR code uploaded yet. Upload a screenshot/photo of your UPI QR code (GPay, PhonePe, Paytm, etc.).
+                          No static QR uploaded. That's fine — the amount-specific QR is generated
+                          automatically at checkout from your UPI ID.
                         </p>
                         <label className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-[#2D5A4A] hover:bg-[#234a3d] text-white text-sm font-medium cursor-pointer transition-colors">
                           <Upload size={18} strokeWidth={2} />
@@ -961,50 +1054,6 @@ const OwnerDashboard = () => {
                     )}
                   </CardContent>
                 </Card>
-
-                <div className="space-y-6">
-                  <Card className="border-[#E8DCC4]/50">
-                    <CardHeader>
-                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">UPI ID (optional)</CardTitle>
-                      <CardDescription className="text-[#6B7280]">
-                        Shown below the QR code at checkout so customers can also pay by entering your UPI ID.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <form onSubmit={handleSaveUpiId} className="space-y-3">
-                        <div className="space-y-2">
-                          <Label htmlFor="upiId" className="text-xs font-medium text-[#6B7280] uppercase">Your UPI ID</Label>
-                          <Input
-                            id="upiId"
-                            placeholder="e.g. yourname@okhdfcbank"
-                            value={upiId}
-                            onChange={(e) => setUpiId(e.target.value)}
-                            className="h-12 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]"
-                          />
-                        </div>
-                        <Button
-                          type="submit"
-                          disabled={savingPayment}
-                          className="w-full min-h-[48px] bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white font-serif disabled:opacity-60"
-                        >
-                          <Save size={16} strokeWidth={2} className="mr-2" />
-                          {savingPayment ? "Saving..." : "Save UPI ID"}
-                        </Button>
-                      </form>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="border-[#E8DCC4]/50">
-                    <CardHeader>
-                      <CardTitle className="font-serif font-bold text-[#3A3A3A]">How payments work</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3 text-sm text-[#6B7280]">
-                      <p><span className="font-semibold text-[#3A3A3A]">Cash on Delivery:</span> Customer pays in cash when the order is delivered. The order shows as payment pending until you collect it.</p>
-                      <p><span className="font-semibold text-[#3A3A3A]">UPI:</span> Customer scans your QR code and pays before placing the order. The order shows as paid, with payment method "UPI" in the Orders tab.</p>
-                      <p>Each order in the Orders tab shows whether the customer chose Cash or UPI.</p>
-                    </CardContent>
-                  </Card>
-                </div>
               </div>
             )}
           </>

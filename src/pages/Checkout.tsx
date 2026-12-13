@@ -5,10 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChevronLeft, ShieldCheck, Truck, CheckCircle2, Banknote, QrCode, Smartphone } from "lucide-react";
+import { ChevronLeft, ShieldCheck, Truck, CheckCircle2, Banknote, Smartphone, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProductImage from "@/components/ProductImage";
+import UpiPaymentGateway from "@/components/UpiPaymentGateway";
+import { formatINR, shortOrderRef } from "@/lib/upi";
 import { toast } from "sonner";
+
+const DEFAULT_PAYEE_NAME = "Prestige Tissues by Laxmi Eco Ware";
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -16,91 +20,124 @@ const Checkout = () => {
   const [formData, setFormData] = useFormState();
   const [submitting, setSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "upi">("cash");
-  const [upiQrUrl, setUpiQrUrl] = useState<string | null>(null);
   const [upiId, setUpiId] = useState<string | null>(null);
+  const [payeeName, setPayeeName] = useState<string>(DEFAULT_PAYEE_NAME);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  // UPI flow: once the order is created we show the payment gateway.
+  const [pendingOrder, setPendingOrder] = useState<{ id: string; ref: string } | null>(null);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   useEffect(() => {
     supabase
       .from("store_settings")
-      .select("upi_qr_url, upi_id")
+      .select("upi_id, payee_name")
       .eq("id", 1)
       .single()
       .then(({ data }) => {
         if (data) {
-          setUpiQrUrl(data.upi_qr_url);
-          setUpiId(data.upi_id);
+          setUpiId(data.upi_id || null);
+          if (data.payee_name) setPayeeName(data.payee_name);
         }
+        setSettingsLoaded(true);
       });
   }, []);
 
   const shippingTotal = total >= 499 ? 0 : 49;
   const grandTotal = total + shippingTotal;
 
-  if (items.length === 0) {
-    navigate("/cart");
-    return null;
-  }
+  // Empty cart → back to cart (unless we're mid-payment for a created order)
+  useEffect(() => {
+    if (items.length === 0 && !pendingOrder) {
+      navigate("/cart");
+    }
+  }, [items.length, pendingOrder, navigate]);
+
+  const createOrder = async (status: string, paymentStatus: string) => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const userId = session?.user?.id || null;
+
+    const { data: order, error: orderError } = await supabase
+      .from("orders")
+      .insert({
+        user_id: userId,
+        email: formData.email,
+        first_name: formData.name,
+        last_name: "",
+        phone: formData.phone,
+        address: formData.address,
+        city: formData.city,
+        state: formData.state,
+        zip_code: formData.zipCode,
+        subtotal: total,
+        tax: 0,
+        shipping: shippingTotal,
+        total: grandTotal,
+        status,
+        payment_method: paymentMethod,
+        payment_status: paymentStatus,
+      })
+      .select()
+      .single();
+
+    if (orderError) throw orderError;
+
+    const orderItems = items.map((item) => ({
+      order_id: order.id,
+      product_id: item.id,
+      product_name: item.name,
+      product_image_url: item.image_url,
+      quantity: item.quantity,
+      unit_price: item.price,
+      total_price: item.price * item.quantity,
+    }));
+
+    const { error: itemsError } = await supabase.from("order_items").insert(orderItems);
+    if (itemsError) throw itemsError;
+
+    return order;
+  };
+
+  const goAfterOrder = async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    navigate(session ? "/account" : "/");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
 
     try {
-      // Get current session
-      const { data: { session } } = await supabase.auth.getSession();
-      const userId = session?.user?.id || null;
+      if (paymentMethod === "upi") {
+        if (!upiId) {
+          toast.error("UPI is not set up yet. Please choose Cash on Delivery.");
+          setSubmitting(false);
+          return;
+        }
+        // Create the order first (payment pending), then open the UPI gateway
+        // with the exact bill amount. The order is marked paid only after the
+        // customer confirms payment in the gateway.
+        const order = await createOrder("pending", "pending");
+        clearCart();
+        setPendingOrder({ id: order.id, ref: shortOrderRef(order.id) });
+        toast.success(`Order ${shortOrderRef(order.id)} created`, {
+          description: `Pay ${formatINR(grandTotal)} now to complete your order.`,
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
 
-      // Create order
-      const { data: order, error: orderError } = await supabase
-        .from("orders")
-        .insert({
-          user_id: userId,
-          email: formData.email,
-          first_name: formData.name,
-          last_name: "",
-          phone: formData.phone,
-          address: formData.address,
-          city: formData.city,
-          state: formData.state,
-          zip_code: formData.zipCode,
-          subtotal: total,
-          tax: 0,
-          shipping: shippingTotal,
-          total: grandTotal,
-          status: "confirmed",
-          payment_method: paymentMethod,
-          payment_status: paymentMethod === "upi" ? "paid" : "pending",
-        })
-        .select()
-        .single();
-
-      if (orderError) throw orderError;
-
-      // Create order items
-      const orderItems = items.map((item) => ({
-        order_id: order.id,
-        product_id: item.id,
-        product_name: item.name,
-        product_image_url: item.image_url,
-        quantity: item.quantity,
-        unit_price: item.price,
-        total_price: item.price * item.quantity,
-      }));
-
-      const { error: itemsError } = await supabase
-        .from("order_items")
-        .insert(orderItems);
-
-      if (itemsError) throw itemsError;
-
+      // Cash on Delivery — unchanged flow
+      await createOrder("confirmed", "pending");
       clearCart();
       toast.success("Order placed!", {
-        description:
-          paymentMethod === "upi"
-            ? `Thank you, ${formData.name}! Please complete your UPI payment of ₹${grandTotal.toFixed(0)}.`
-            : `Thank you for your order, ${formData.name}! Please keep ₹${grandTotal.toFixed(0)} ready for cash on delivery.`,
+        description: `Thank you for your order, ${formData.name}! Please keep ${formatINR(grandTotal)} ready for cash on delivery.`,
       });
-      navigate("/account");
+      await goAfterOrder();
     } catch (err) {
       console.error("Checkout error:", err);
       toast.error("Checkout failed. Please try again.");
@@ -109,7 +146,44 @@ const Checkout = () => {
     }
   };
 
+  const handleUpiPaid = async (upiRef: string | null) => {
+    if (!pendingOrder) return;
+    setConfirmingPayment(true);
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .update({
+          payment_status: "paid",
+          status: "confirmed",
+          upi_ref: upiRef,
+          paid_at: new Date().toISOString(),
+        })
+        .eq("id", pendingOrder.id);
+      if (error) throw error;
+
+      toast.success("Payment successful!", {
+        description: `Thank you, ${formData.name}! Order ${pendingOrder.ref} is confirmed.`,
+      });
+      await goAfterOrder();
+    } catch (err) {
+      console.error("UPI confirmation error:", err);
+      toast.error("We couldn't confirm your payment. Please try again or contact the store.");
+    } finally {
+      setConfirmingPayment(false);
+    }
+  };
+
+  const handleUpiCancel = async () => {
+    toast.info("Payment pending", {
+      description: pendingOrder
+        ? `Order ${pendingOrder.ref} is saved. You can pay anytime from My Account → Orders.`
+        : "You can pay later from My Account → Orders.",
+    });
+    await goAfterOrder();
+  };
+
   const inputClass = "h-12 rounded-xl border-[#E8DCC4]/50 focus:border-[#2D5A4A]";
+  const upiReady = Boolean(upiId);
 
   return (
     <div className="min-h-screen bg-[#FAF9F5]">
@@ -119,12 +193,14 @@ const Checkout = () => {
             variant="ghost"
             size="sm"
             className="text-[#6B7280] hover:text-[#3A3A3A] flex items-center gap-1 min-h-[44px] -ml-2 px-2"
-            onClick={() => navigate("/cart")}
+            onClick={() => navigate(pendingOrder ? "/" : "/cart")}
           >
             <ChevronLeft size={18} strokeWidth={2} />
-            Back to Cart
+            {pendingOrder ? "Back to Home" : "Back to Cart"}
           </Button>
-          <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#3A3A3A]">Checkout</h2>
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#3A3A3A]">
+            {pendingOrder ? "Complete Payment" : "Checkout"}
+          </h2>
         </div>
 
         {/* Phone: summary first, then the form · PC: form left, summary right */}
@@ -163,6 +239,11 @@ const Checkout = () => {
                   <span>Total</span>
                   <span>₹{grandTotal.toFixed(0)}</span>
                 </div>
+                {pendingOrder && (
+                  <p className="text-sm text-[#2D5A4A] font-medium">
+                    Order {pendingOrder.ref} · awaiting payment
+                  </p>
+                )}
               </CardContent>
             </Card>
 
@@ -183,219 +264,255 @@ const Checkout = () => {
             </div>
           </div>
 
-          {/* Shipping form */}
-          <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6 lg:order-1">
-            <Card>
-              <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
-                <CardTitle className="font-serif font-bold text-[#3A3A3A]">Shipping Information</CardTitle>
-                <CardDescription className="text-[#6B7280]">Enter your delivery details</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4 px-4 sm:px-6 pb-4 sm:pb-6">
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="font-medium text-[#3A3A3A]">Name</Label>
-                  <Input
-                    id="name"
-                    autoComplete="name"
-                    placeholder="Your full name"
-                    value={formData.name}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                    required
-                    className={inputClass}
+          {/* Payment step (UPI) OR shipping form */}
+          {pendingOrder && upiId ? (
+            <div className="space-y-6 lg:order-1">
+              <Card>
+                <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
+                  <CardTitle className="font-serif font-bold text-[#3A3A3A]">Pay with UPI</CardTitle>
+                  <CardDescription className="text-[#6B7280]">
+                    Tap below to open GPay / PhonePe / Paytm — {formatINR(grandTotal)} is already
+                    filled in for order {pendingOrder.ref}.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
+                  <UpiPaymentGateway
+                    payeeUpiId={upiId}
+                    payeeName={payeeName}
+                    amount={grandTotal}
+                    orderId={pendingOrder.id}
+                    orderRef={pendingOrder.ref}
+                    onPaid={handleUpiPaid}
+                    onCancel={handleUpiCancel}
+                    confirming={confirmingPayment}
                   />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="font-medium text-[#3A3A3A]">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    placeholder="john@example.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                    required
-                    className={inputClass}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="font-medium text-[#3A3A3A]">Phone</Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    placeholder="+91 98765 43210"
-                    value={formData.phone}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="address" className="font-medium text-[#3A3A3A]">Address</Label>
-                  <Input
-                    id="address"
-                    autoComplete="street-address"
-                    placeholder="123 Main Street"
-                    value={formData.address}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
-                    required
-                    className={inputClass}
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                </CardContent>
+              </Card>
+            </div>
+          ) : (
+            <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6 lg:order-1">
+              <Card>
+                <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
+                  <CardTitle className="font-serif font-bold text-[#3A3A3A]">Shipping Information</CardTitle>
+                  <CardDescription className="text-[#6B7280]">Enter your delivery details</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 px-4 sm:px-6 pb-4 sm:pb-6">
                   <div className="space-y-2">
-                    <Label htmlFor="city" className="font-medium text-[#3A3A3A]">City</Label>
+                    <Label htmlFor="name" className="font-medium text-[#3A3A3A]">Name</Label>
                     <Input
-                      id="city"
-                      autoComplete="address-level2"
-                      placeholder="Hubballi"
-                      value={formData.city}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, city: e.target.value }))}
+                      id="name"
+                      autoComplete="name"
+                      placeholder="Your full name"
+                      value={formData.name}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
                       required
                       className={inputClass}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="state" className="font-medium text-[#3A3A3A]">State</Label>
+                    <Label htmlFor="email" className="font-medium text-[#3A3A3A]">Email</Label>
                     <Input
-                      id="state"
-                      autoComplete="address-level1"
-                      placeholder="Karnataka"
-                      value={formData.state}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, state: e.target.value }))}
+                      id="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      placeholder="john@example.com"
+                      value={formData.email}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
                       required
                       className={inputClass}
                     />
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="zipCode" className="font-medium text-[#3A3A3A]">PIN Code</Label>
-                  <Input
-                    id="zipCode"
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    placeholder="580020"
-                    value={formData.zipCode}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, zipCode: e.target.value }))}
-                    required
-                    className={inputClass}
-                  />
-                </div>
-              </CardContent>
-            </Card>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone" className="font-medium text-[#3A3A3A]">Phone</Label>
+                    <Input
+                      id="phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="+91 98765 43210"
+                      value={formData.phone}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="address" className="font-medium text-[#3A3A3A]">Address</Label>
+                    <Input
+                      id="address"
+                      autoComplete="street-address"
+                      placeholder="123 Main Street"
+                      value={formData.address}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="city" className="font-medium text-[#3A3A3A]">City</Label>
+                      <Input
+                        id="city"
+                        autoComplete="address-level2"
+                        placeholder="Hubballi"
+                        value={formData.city}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, city: e.target.value }))}
+                        required
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="state" className="font-medium text-[#3A3A3A]">State</Label>
+                      <Input
+                        id="state"
+                        autoComplete="address-level1"
+                        placeholder="Karnataka"
+                        value={formData.state}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, state: e.target.value }))}
+                        required
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="zipCode" className="font-medium text-[#3A3A3A]">PIN Code</Label>
+                    <Input
+                      id="zipCode"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      placeholder="580020"
+                      value={formData.zipCode}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, zipCode: e.target.value }))}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
 
-            {/* Payment method */}
-            <Card>
-              <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
-                <CardTitle className="font-serif font-bold text-[#3A3A3A]">Payment Method</CardTitle>
-                <CardDescription className="text-[#6B7280]">Choose how you would like to pay</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 px-4 sm:px-6 pb-4 sm:pb-6">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("cash")}
-                  className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
-                    paymentMethod === "cash"
-                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5"
-                      : "border-[#E8DCC4]/70 bg-white hover:border-[#2D5A4A]/50"
-                  }`}
-                >
-                  <span className="w-11 h-11 rounded-full bg-[#E8DCC4]/40 flex items-center justify-center shrink-0">
-                    <Banknote size={22} strokeWidth={2} className="text-[#2D5A4A]" />
-                  </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-semibold text-[#3A3A3A]">Cash on Delivery</span>
-                    <span className="block text-sm text-[#6B7280]">Pay ₹{grandTotal.toFixed(0)} in cash when your order arrives</span>
-                  </span>
-                  <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "cash" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
-                    {paymentMethod === "cash" && <span className="w-2.5 h-2.5 rounded-full bg-[#2D5A4A]" />}
-                  </span>
-                </button>
+              {/* Payment method */}
+              <Card>
+                <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
+                  <CardTitle className="font-serif font-bold text-[#3A3A3A]">Payment Method</CardTitle>
+                  <CardDescription className="text-[#6B7280]">Choose how you would like to pay</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 px-4 sm:px-6 pb-4 sm:pb-6">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("cash")}
+                    className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
+                      paymentMethod === "cash"
+                        ? "border-[#2D5A4A] bg-[#2D5A4A]/5"
+                        : "border-[#E8DCC4]/70 bg-white hover:border-[#2D5A4A]/50"
+                    }`}
+                  >
+                    <span className="w-11 h-11 rounded-full bg-[#E8DCC4]/40 flex items-center justify-center shrink-0">
+                      <Banknote size={22} strokeWidth={2} className="text-[#2D5A4A]" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-semibold text-[#3A3A3A]">Cash on Delivery</span>
+                      <span className="block text-sm text-[#6B7280]">Pay ₹{grandTotal.toFixed(0)} in cash when your order arrives</span>
+                    </span>
+                    <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "cash" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
+                      {paymentMethod === "cash" && <span className="w-2.5 h-2.5 rounded-full bg-[#2D5A4A]" />}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("upi")}
-                  className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
-                    paymentMethod === "upi"
-                      ? "border-[#2D5A4A] bg-[#2D5A4A]/5"
-                      : "border-[#E8DCC4]/70 bg-white hover:border-[#2D5A4A]/50"
-                  }`}
-                >
-                  <span className="w-11 h-11 rounded-full bg-[#E8DCC4]/40 flex items-center justify-center shrink-0">
-                    <Smartphone size={22} strokeWidth={2} className="text-[#2D5A4A]" />
-                  </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-semibold text-[#3A3A3A]">UPI Payment</span>
-                    <span className="block text-sm text-[#6B7280]">Pay ₹{grandTotal.toFixed(0)} now via GPay / PhonePe / Paytm</span>
-                  </span>
-                  <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "upi" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
-                    {paymentMethod === "upi" && <span className="w-2.5 h-2.5 rounded-full bg-[#2D5A4A]" />}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("upi")}
+                    className={`w-full flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 min-h-[56px] text-left transition-colors ${
+                      paymentMethod === "upi"
+                        ? "border-[#2D5A4A] bg-[#2D5A4A]/5"
+                        : "border-[#E8DCC4]/70 bg-white hover:border-[#2D5A4A]/50"
+                    }`}
+                  >
+                    <span className="w-11 h-11 rounded-full bg-[#E8DCC4]/40 flex items-center justify-center shrink-0">
+                      <Smartphone size={22} strokeWidth={2} className="text-[#2D5A4A]" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-semibold text-[#3A3A3A]">UPI Payment</span>
+                      <span className="block text-sm text-[#6B7280]">
+                        Pay {formatINR(grandTotal)} now — GPay / PhonePe / Paytm opens with the amount filled in
+                      </span>
+                    </span>
+                    <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${paymentMethod === "upi" ? "border-[#2D5A4A]" : "border-[#D1D5DB]"}`}>
+                      {paymentMethod === "upi" && <span className="w-2.5 h-2.5 rounded-full bg-[#2D5A4A]" />}
+                    </span>
+                  </button>
 
-                {paymentMethod === "upi" && (
-                  <div className="rounded-2xl border border-[#E8DCC4]/70 bg-[#FAF9F5] p-4 text-center space-y-3">
-                    {upiQrUrl ? (
-                      <>
-                        <p className="text-sm font-medium text-[#3A3A3A] flex items-center justify-center gap-2">
-                          <QrCode size={18} strokeWidth={2} className="text-[#2D5A4A]" />
-                          Scan this QR code to pay ₹{grandTotal.toFixed(0)}
+                  {paymentMethod === "upi" && (
+                    <div className="rounded-2xl border border-[#E8DCC4]/70 bg-[#FAF9F5] p-4 space-y-2">
+                      {settingsLoaded && !upiReady ? (
+                        <p className="text-sm text-[#6B7280] flex items-start gap-2">
+                          <AlertCircle size={18} strokeWidth={2} className="text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            UPI payments are being set up by the store. Please choose Cash on
+                            Delivery for now.
+                          </span>
                         </p>
-                        <img
-                          src={upiQrUrl}
-                          alt="UPI payment QR code"
-                          className="mx-auto w-52 h-52 sm:w-60 sm:h-60 object-contain rounded-2xl bg-white border border-[#E8DCC4]/60 p-2"
-                        />
-                        {upiId && (
-                          <p className="text-sm text-[#6B7280]">
-                            UPI ID: <span className="font-semibold text-[#3A3A3A]">{upiId}</span>
+                      ) : (
+                        <>
+                          <p className="text-sm font-medium text-[#3A3A3A]">
+                            You'll pay <span className="font-bold">{formatINR(grandTotal)}</span> to{" "}
+                            <span className="font-bold">{payeeName}</span>
                           </p>
-                        )}
-                        <p className="text-xs text-[#6B7280] px-2">
-                          Pay using any UPI app, then place your order below. Keep the payment screenshot handy.
-                        </p>
-                      </>
-                    ) : (
-                      <p className="text-sm text-[#6B7280] py-2 px-2">
-                        UPI QR code is being set up by the store. Please choose Cash on Delivery for now, or pay to the store's UPI ID when your order is confirmed.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                          <p className="text-xs text-[#6B7280]">
+                            After placing your order, your UPI app (GPay / PhonePe / Paytm) will open
+                            with {formatINR(grandTotal)} already filled in — just enter your UPI PIN
+                            to pay. On a computer you'll get a QR code to scan with your phone.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
 
-            {/* Inline submit — tablet & PC */}
+              {/* Inline submit — tablet & PC */}
+              <Button
+                type="submit"
+                disabled={submitting || (paymentMethod === "upi" && settingsLoaded && !upiReady)}
+                className="hidden lg:flex w-full min-h-[52px] py-4 text-lg font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 transition-colors"
+              >
+                {submitting
+                  ? paymentMethod === "upi"
+                    ? "Creating your order..."
+                    : "Placing Order..."
+                  : paymentMethod === "upi"
+                    ? `Continue to Pay · ${formatINR(grandTotal)}`
+                    : `Place Order · ₹${grandTotal.toFixed(0)}`}
+              </Button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      {/* Sticky place-order bar — phone & tablet (hidden during UPI payment step) */}
+      {!pendingOrder && (
+        <div className="lg:hidden sticky bottom-0 z-40 bg-white/95 backdrop-blur border-t border-[#E8DCC4]/60 pb-safe">
+          <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-[#6B7280] leading-tight">Total</p>
+              <p className="font-serif font-bold text-lg text-[#3A3A3A] leading-tight">
+                ₹{grandTotal.toFixed(0)}
+              </p>
+            </div>
             <Button
               type="submit"
-              disabled={submitting}
-              className="hidden lg:flex w-full min-h-[52px] py-4 text-lg font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 transition-colors"
+              form="checkout-form"
+              disabled={submitting || (paymentMethod === "upi" && settingsLoaded && !upiReady)}
+              className="min-h-[48px] px-6 sm:px-8 font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 shrink-0"
             >
-              {submitting ? "Placing Order..." : `Place Order · ₹${grandTotal.toFixed(0)}`}
+              {submitting
+                ? "Please wait..."
+                : paymentMethod === "upi"
+                  ? "Continue to Pay"
+                  : "Place Order"}
             </Button>
-          </form>
-        </div>
-      </div>
-
-      {/* Sticky place-order bar — phone & tablet */}
-      <div className="lg:hidden sticky bottom-0 z-40 bg-white/95 backdrop-blur border-t border-[#E8DCC4]/60 pb-safe">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-[#6B7280] leading-tight">Total</p>
-            <p className="font-serif font-bold text-lg text-[#3A3A3A] leading-tight">
-              ₹{grandTotal.toFixed(0)}
-            </p>
           </div>
-          <Button
-            type="submit"
-            form="checkout-form"
-            disabled={submitting}
-            className="min-h-[48px] px-6 sm:px-8 font-serif bg-[#3A3A3A] hover:bg-[#5A5A5A] text-white disabled:opacity-60 shrink-0"
-          >
-            {submitting ? "Placing Order..." : "Place Order"}
-          </Button>
         </div>
-      </div>
+      )}
     </div>
   );
 };

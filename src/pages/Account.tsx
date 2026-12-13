@@ -3,10 +3,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { User, Package, ChevronRight, LayoutDashboard } from "lucide-react";
+import { User, Package, ChevronRight, LayoutDashboard, Smartphone, X } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import UpiPaymentGateway from "@/components/UpiPaymentGateway";
+import { formatINR, shortOrderRef } from "@/lib/upi";
 
 type Order = {
   id: string;
@@ -15,6 +17,8 @@ type Order = {
   last_name: string;
   total: number;
   status: string;
+  payment_method?: string | null;
+  payment_status?: string | null;
   created_at: string;
 };
 
@@ -24,6 +28,10 @@ const Account = () => {
   const [profile, setProfile] = useState<any>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [payingOrder, setPayingOrder] = useState<Order | null>(null);
+  const [storeUpiId, setStoreUpiId] = useState<string | null>(null);
+  const [storePayeeName, setStorePayeeName] = useState<string>("Prestige Tissues by Laxmi Eco Ware");
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   useEffect(() => {
     const loadAccount = async () => {
@@ -48,6 +56,16 @@ const Account = () => {
           .eq("user_id", session.user.id)
           .order("created_at", { ascending: false });
         setOrders(ordersData || []);
+
+        const { data: settingsData } = await supabase
+          .from("store_settings")
+          .select("upi_id, payee_name")
+          .eq("id", 1)
+          .single();
+        if (settingsData) {
+          setStoreUpiId(settingsData.upi_id || null);
+          if (settingsData.payee_name) setStorePayeeName(settingsData.payee_name);
+        }
       } catch (err) {
         console.error("Error loading account:", err);
       } finally {
@@ -61,6 +79,50 @@ const Account = () => {
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     navigate("/login");
+  };
+
+  const isUnpaidUpi = (order: Order) =>
+    order.payment_method === "upi" && order.payment_status !== "paid" && order.status !== "cancelled";
+
+  const handlePayNow = (order: Order) => {
+    if (!storeUpiId) {
+      toast.error("UPI payments are being set up. Please contact the store to pay.");
+      return;
+    }
+    setPayingOrder(order);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleUpiPaid = async (upiRef: string | null) => {
+    if (!payingOrder) return;
+    setConfirmingPayment(true);
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .update({
+          payment_status: "paid",
+          status: "confirmed",
+          upi_ref: upiRef,
+          paid_at: new Date().toISOString(),
+        })
+        .eq("id", payingOrder.id);
+      if (error) throw error;
+
+      setOrders((list) =>
+        list.map((o) =>
+          o.id === payingOrder.id ? { ...o, payment_status: "paid", status: "confirmed" } : o
+        )
+      );
+      toast.success("Payment successful!", {
+        description: `Order ${shortOrderRef(payingOrder.id)} is confirmed. Thank you!`,
+      });
+      setPayingOrder(null);
+    } catch (err) {
+      console.error("UPI confirmation error:", err);
+      toast.error("We couldn't confirm your payment. Please try again.");
+    } finally {
+      setConfirmingPayment(false);
+    }
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -131,6 +193,43 @@ const Account = () => {
             Sign Out
           </Button>
         </div>
+
+        {/* UPI payment panel — shown when the customer taps "Pay Now" */}
+        {payingOrder && storeUpiId && (
+          <Card className="mb-6 border-[#2D5A4A]/40">
+            <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3 flex flex-row items-start justify-between gap-3 space-y-0">
+              <div>
+                <CardTitle className="font-serif font-bold text-[#3A3A3A]">
+                  Pay {formatINR(Number(payingOrder.total))} for order {shortOrderRef(payingOrder.id)}
+                </CardTitle>
+                <CardDescription className="text-[#6B7280]">
+                  Your UPI app will open with the amount already filled in.
+                </CardDescription>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setPayingOrder(null)}
+                className="min-h-[44px] min-w-[44px] text-[#6B7280] hover:text-[#3A3A3A] shrink-0"
+                aria-label="Close payment"
+              >
+                <X size={20} strokeWidth={2} />
+              </Button>
+            </CardHeader>
+            <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
+              <UpiPaymentGateway
+                payeeUpiId={storeUpiId}
+                payeeName={storePayeeName}
+                amount={Number(payingOrder.total)}
+                orderId={payingOrder.id}
+                orderRef={shortOrderRef(payingOrder.id)}
+                onPaid={handleUpiPaid}
+                onCancel={() => setPayingOrder(null)}
+                confirming={confirmingPayment}
+              />
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid lg:grid-cols-3 gap-6 lg:gap-8 items-start">
           {/* Profile Sidebar */}
@@ -280,37 +379,50 @@ const Account = () => {
                     {/* Order cards — phone */}
                     <div className="md:hidden space-y-3">
                       {orders.map((order) => (
-                        <div
-                          key={order.id}
-                          className="flex items-center justify-between gap-3 border border-[#E8DCC4]/50 rounded-2xl px-4 py-3.5 bg-white"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#3A3A3A]">
-                              #{order.id.slice(0, 8).toUpperCase()}
-                            </p>
-                            <p className="text-xs text-[#6B7280]">
-                              {new Date(order.created_at).toLocaleDateString("en-IN", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              })}
-                            </p>
-                            <span
-                              className={`inline-block mt-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${
-                                order.status === "confirmed"
-                                  ? "bg-[#E8DCC4]/30 text-[#2D5A4A]"
-                                  : "bg-[#F3F4F6] text-[#6B7280]"
-                              }`}
+                        <div key={order.id} className="border border-[#E8DCC4]/50 rounded-2xl bg-white px-4 py-3.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#3A3A3A]">
+                                #{order.id.slice(0, 8).toUpperCase()}
+                              </p>
+                              <p className="text-xs text-[#6B7280]">
+                                {new Date(order.created_at).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                })}
+                              </p>
+                              <span
+                                className={`inline-block mt-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${
+                                  order.status === "confirmed"
+                                    ? "bg-[#E8DCC4]/30 text-[#2D5A4A]"
+                                    : "bg-[#F3F4F6] text-[#6B7280]"
+                                }`}
+                              >
+                                {order.status}
+                              </span>
+                              {isUnpaidUpi(order) && (
+                                <span className="inline-block mt-1.5 ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800">
+                                  Payment pending
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="text-sm font-bold text-[#3A3A3A]">
+                                ₹{order.total.toFixed(0)}
+                              </span>
+                              <ChevronRight size={18} strokeWidth={2} className="text-[#6B7280]" />
+                            </div>
+                          </div>
+                          {isUnpaidUpi(order) && (
+                            <Button
+                              onClick={() => handlePayNow(order)}
+                              className="w-full min-h-[48px] mt-3 bg-[#2D5A4A] hover:bg-[#234a3d] text-white font-serif"
                             >
-                              {order.status}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <span className="text-sm font-bold text-[#3A3A3A]">
-                              ₹{order.total.toFixed(0)}
-                            </span>
-                            <ChevronRight size={18} strokeWidth={2} className="text-[#6B7280]" />
-                          </div>
+                              <Smartphone size={18} strokeWidth={2} className="mr-2" />
+                              Pay {formatINR(Number(order.total))} with UPI
+                            </Button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -347,11 +459,27 @@ const Account = () => {
                                 }`}>
                                   {order.status}
                                 </span>
+                                {isUnpaidUpi(order) && (
+                                  <span className="ml-2 px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                                    Payment pending
+                                  </span>
+                                )}
                               </td>
                               <td className="py-4 text-sm text-right">
-                                <Button variant="ghost" size="icon" className="h-10 w-10 text-[#3A3A3A] hover:bg-[#E8DCC4]/30" aria-label="View order">
-                                  <ChevronRight size={16} strokeWidth={2} />
-                                </Button>
+                                {isUnpaidUpi(order) ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handlePayNow(order)}
+                                    className="min-h-[40px] px-4 bg-[#2D5A4A] hover:bg-[#234a3d] text-white font-serif"
+                                  >
+                                    <Smartphone size={16} strokeWidth={2} className="mr-1.5" />
+                                    Pay Now
+                                  </Button>
+                                ) : (
+                                  <Button variant="ghost" size="icon" className="h-10 w-10 text-[#3A3A3A] hover:bg-[#E8DCC4]/30" aria-label="View order">
+                                    <ChevronRight size={16} strokeWidth={2} />
+                                  </Button>
+                                )}
                               </td>
                             </tr>
                           ))}
